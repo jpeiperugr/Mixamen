@@ -19,15 +19,15 @@ var (
 )
 
 type Catalogo struct {
-	criterios              map[criterioEvaluacion]struct{}
-	saberes                map[saberBasico]struct{}
+	criterios              map[string]criterioEvaluacion
+	saberes                map[string]saberBasico
 	ejerciciosPorEnunciado map[string]ejercicioMatematico
 }
 
 func NuevoCatalogo() *Catalogo {
 	return &Catalogo{
-		criterios:              make(map[criterioEvaluacion]struct{}),
-		saberes:                make(map[saberBasico]struct{}),
+		criterios:              make(map[string]criterioEvaluacion),
+		saberes:                make(map[string]saberBasico),
 		ejerciciosPorEnunciado: make(map[string]ejercicioMatematico),
 	}
 }
@@ -40,11 +40,11 @@ func (c *Catalogo) RegistrarCriterio(codigo, descripcion string) error {
 	if err != nil {
 		return err
 	}
-	if _, existe := c.buscarCriterio(codigo); existe {
+	if _, existe := c.criterios[codigo]; existe {
 		return ErrCriterioDuplicado
 	}
 
-	c.criterios[nuevo] = struct{}{}
+	c.criterios[codigo] = nuevo
 	return nil
 }
 
@@ -56,11 +56,11 @@ func (c *Catalogo) RegistrarSaber(codigo, descripcion string) error {
 	if err != nil {
 		return err
 	}
-	if _, existe := c.buscarSaber(codigo); existe {
+	if _, existe := c.saberes[codigo]; existe {
 		return ErrSaberDuplicado
 	}
 
-	c.saberes[nuevo] = struct{}{}
+	c.saberes[codigo] = nuevo
 	return nil
 }
 
@@ -97,7 +97,7 @@ func (c *Catalogo) BuscarEjerciciosPorCriterio(codigo string) ([]string, error) 
 		return nil, ErrCodigoVacio
 	}
 
-	criterio, existe := c.buscarCriterio(codigo)
+	criterio, existe := c.criterios[codigo]
 	if !existe {
 		return nil, ErrCriterioNoEncontrado
 	}
@@ -112,28 +112,10 @@ func (c *Catalogo) BuscarEjerciciosPorCriterio(codigo string) ([]string, error) 
 	return resultado, nil
 }
 
-func (c *Catalogo) buscarCriterio(codigo string) (criterioEvaluacion, bool) {
-	for crit := range c.criterios {
-		if crit.codigo == codigo {
-			return crit, true
-		}
-	}
-	return criterioEvaluacion{}, false
-}
-
-func (c *Catalogo) buscarSaber(codigo string) (saberBasico, bool) {
-	for sab := range c.saberes {
-		if sab.codigo == codigo {
-			return sab, true
-		}
-	}
-	return saberBasico{}, false
-}
-
 func (c *Catalogo) resolverCriterios(codigos []string) ([]criterioEvaluacion, error) {
 	res := make([]criterioEvaluacion, 0, len(codigos))
 	for _, cod := range codigos {
-		crit, ok := c.buscarCriterio(strings.TrimSpace(cod))
+		crit, ok := c.criterios[strings.TrimSpace(cod)]
 		if !ok {
 			return nil, ErrCriterioNoEncontrado
 		}
@@ -145,7 +127,7 @@ func (c *Catalogo) resolverCriterios(codigos []string) ([]criterioEvaluacion, er
 func (c *Catalogo) resolverSaberes(codigos []string) ([]saberBasico, error) {
 	res := make([]saberBasico, 0, len(codigos))
 	for _, cod := range codigos {
-		sab, ok := c.buscarSaber(strings.TrimSpace(cod))
+		sab, ok := c.saberes[strings.TrimSpace(cod)]
 		if !ok {
 			return nil, ErrSaberNoEncontrado
 		}
