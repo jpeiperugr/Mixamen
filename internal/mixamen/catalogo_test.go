@@ -6,178 +6,208 @@ import (
 	"testing"
 )
 
+func probarRegistroCurricular(
+	t *testing.T,
+	registrar func(*Catalogo, string, string) error,
+	codigoValido, descValida string,
+	errDuplicado error,
+) {
+	t.Helper()
+
+	casos := []struct {
+		nombre      string
+		precargar   bool
+		codigo      string
+		descripcion string
+		errEsperado error
+	}{
+		{
+			nombre:      "registra elemento valido",
+			codigo:      codigoValido,
+			descripcion: descValida,
+			errEsperado: nil,
+		},
+		{
+			nombre:      "falla con codigo vacio",
+			codigo:      "",
+			descripcion: "Descripción válida",
+			errEsperado: ErrCodigoVacio,
+		},
+		{
+			nombre:      "falla con descripcion vacia",
+			codigo:      codigoValido,
+			descripcion: "   ",
+			errEsperado: ErrDescripcionVacia,
+		},
+		{
+			nombre:      "falla con elemento duplicado",
+			precargar:   true,
+			codigo:      codigoValido,
+			descripcion: "Otra descripción",
+			errEsperado: errDuplicado,
+		},
+	}
+
+	for _, tc := range casos {
+		t.Run(tc.nombre, func(t *testing.T) {
+			cat := NuevoCatalogo()
+			if tc.precargar {
+				if err := registrar(cat, codigoValido, descValida); err != nil {
+					t.Fatalf("error inesperado al precargar: %v", err)
+				}
+			}
+
+			err := registrar(cat, tc.codigo, tc.descripcion)
+			if !errors.Is(err, tc.errEsperado) {
+				t.Fatalf("se esperaba %v, se obtuvo: %v", tc.errEsperado, err)
+			}
+		})
+	}
+}
+
 func TestRegistrarCriterio(t *testing.T) {
-	t.Run("registra criterio valido", func(t *testing.T) {
-		cat := NuevoCatalogo()
-		err := cat.RegistrarCriterio("1.1", "Interpretar problemas matemáticos de la vida cotidiana")
-		if err != nil {
-			t.Fatalf("no se esperaba error, se obtuvo: %v", err)
-		}
-	})
-
-	t.Run("falla con codigo vacio", func(t *testing.T) {
-		cat := NuevoCatalogo()
-		err := cat.RegistrarCriterio("", "Descripción válida")
-		if !errors.Is(err, ErrCodigoVacio) {
-			t.Fatalf("se esperaba %v, se obtuvo: %v", ErrCodigoVacio, err)
-		}
-	})
-
-	t.Run("falla con descripcion vacia", func(t *testing.T) {
-		cat := NuevoCatalogo()
-		err := cat.RegistrarCriterio("1.1", "   ")
-		if !errors.Is(err, ErrDescripcionVacia) {
-			t.Fatalf("se esperaba %v, se obtuvo: %v", ErrDescripcionVacia, err)
-		}
-	})
-
-	t.Run("falla con criterio duplicado", func(t *testing.T) {
-		cat := NuevoCatalogo()
-		_ = cat.RegistrarCriterio("1.1", "Descripción inicial")
-		err := cat.RegistrarCriterio("1.1", "Otra descripción")
-		if !errors.Is(err, ErrCriterioDuplicado) {
-			t.Fatalf("se esperaba %v, se obtuvo: %v", ErrCriterioDuplicado, err)
-		}
-	})
+	probarRegistroCurricular(
+		t,
+		(*Catalogo).RegistrarCriterio,
+		"1.1",
+		"Interpretar problemas matemáticos de la vida cotidiana",
+		ErrCriterioDuplicado,
+	)
 }
 
 func TestRegistrarSaber(t *testing.T) {
-	t.Run("registra saber basico valido", func(t *testing.T) {
-		cat := NuevoCatalogo()
-		err := cat.RegistrarSaber("2.A.2.3.", "Números enteros, fraccionarios, decimales y raíces")
-		if err != nil {
-			t.Fatalf("no se esperaba error, se obtuvo: %v", err)
-		}
-	})
-
-	t.Run("falla con codigo vacio", func(t *testing.T) {
-		cat := NuevoCatalogo()
-		err := cat.RegistrarSaber("", "Descripción válida")
-		if !errors.Is(err, ErrCodigoVacio) {
-			t.Fatalf("se esperaba %v, se obtuvo: %v", ErrCodigoVacio, err)
-		}
-	})
-
-	t.Run("falla con descripcion vacia", func(t *testing.T) {
-		cat := NuevoCatalogo()
-		err := cat.RegistrarSaber("2.A.2.3.", "   ")
-		if !errors.Is(err, ErrDescripcionVacia) {
-			t.Fatalf("se esperaba %v, se obtuvo: %v", ErrDescripcionVacia, err)
-		}
-	})
-
-	t.Run("falla con saber duplicado", func(t *testing.T) {
-		cat := NuevoCatalogo()
-		_ = cat.RegistrarSaber("2.A.2.3.", "Números enteros")
-		err := cat.RegistrarSaber("2.A.2.3.", "Duplicado")
-		if !errors.Is(err, ErrSaberDuplicado) {
-			t.Fatalf("se esperaba %v, se obtuvo: %v", ErrSaberDuplicado, err)
-		}
-	})
+	probarRegistroCurricular(
+		t,
+		(*Catalogo).RegistrarSaber,
+		"2.A.2.3.",
+		"Números enteros, fraccionarios, decimales y raíces",
+		ErrSaberDuplicado,
+	)
 }
 
 func TestCatalogarEjercicio(t *testing.T) {
-	nuevoCatalogoBase := func(t *testing.T) *Catalogo {
-		t.Helper()
-		cat := NuevoCatalogo()
-		if err := cat.RegistrarCriterio("1.1", "Interpretar problemas matemáticos"); err != nil {
-			t.Fatal(err)
-		}
-		if err := cat.RegistrarSaber("2.A.2.3.", "Números enteros y fraccionarios"); err != nil {
-			t.Fatal(err)
-		}
-		return cat
+	casos := []struct {
+		nombre      string
+		precargar   bool
+		enunciado   string
+		criterios   []string
+		saberes     []string
+		errEsperado error
+	}{
+		{
+			nombre:      "cataloga ejercicio correctamente",
+			enunciado:   "Calcula 3/4 de 120 euros.",
+			criterios:   []string{"1.1"},
+			saberes:     []string{"2.A.2.3."},
+			errEsperado: nil,
+		},
+		{
+			nombre:      "falla con enunciado vacio",
+			enunciado:   "   ",
+			criterios:   []string{"1.1"},
+			saberes:     []string{"2.A.2.3."},
+			errEsperado: ErrEnunciadoVacio,
+		},
+		{
+			nombre:      "falla con ejercicio duplicado",
+			precargar:   true,
+			enunciado:   "Calcula 3/4 de 120 euros.",
+			criterios:   []string{"1.1"},
+			saberes:     []string{"2.A.2.3."},
+			errEsperado: ErrEjercicioDuplicado,
+		},
+		{
+			nombre:      "falla si falta criterio",
+			enunciado:   "Ejercicio sin criterios",
+			criterios:   nil,
+			saberes:     []string{"2.A.2.3."},
+			errEsperado: ErrSinJustificacionCurricular,
+		},
+		{
+			nombre:      "falla si falta saber basico",
+			enunciado:   "Ejercicio sin saberes",
+			criterios:   []string{"1.1"},
+			saberes:     nil,
+			errEsperado: ErrSinJustificacionCurricular,
+		},
+		{
+			nombre:      "falla si el criterio no existe en el catalogo",
+			enunciado:   "Otro ejercicio",
+			criterios:   []string{"9.9"},
+			saberes:     []string{"2.A.2.3."},
+			errEsperado: ErrCriterioNoEncontrado,
+		},
+		{
+			nombre:      "falla si el saber no existe en el catalogo",
+			enunciado:   "Otro ejercicio",
+			criterios:   []string{"1.1"},
+			saberes:     []string{"9.Z.9."},
+			errEsperado: ErrSaberNoEncontrado,
+		},
 	}
 
-	t.Run("cataloga ejercicio correctamente", func(t *testing.T) {
-		cat := nuevoCatalogoBase(t)
-		err := cat.CatalogarEjercicio("Calcula 3/4 de 120 euros.", []string{"1.1"}, []string{"2.A.2.3."})
-		if err != nil {
-			t.Fatalf("no se esperaba error, se obtuvo: %v", err)
-		}
-	})
+	for _, tc := range casos {
+		t.Run(tc.nombre, func(t *testing.T) {
+			cat := NuevoCatalogo()
+			_ = cat.RegistrarCriterio("1.1", "Interpretar problemas matemáticos")
+			_ = cat.RegistrarSaber("2.A.2.3.", "Números enteros y fraccionarios")
 
-	t.Run("falla con enunciado vacio", func(t *testing.T) {
-		cat := nuevoCatalogoBase(t)
-		err := cat.CatalogarEjercicio("   ", []string{"1.1"}, []string{"2.A.2.3."})
-		if !errors.Is(err, ErrEnunciadoVacio) {
-			t.Fatalf("se esperaba %v, se obtuvo: %v", ErrEnunciadoVacio, err)
-		}
-	})
+			if tc.precargar {
+				_ = cat.CatalogarEjercicio("Calcula 3/4 de 120 euros.", []string{"1.1"}, []string{"2.A.2.3."})
+			}
 
-	t.Run("falla con ejercicio duplicado", func(t *testing.T) {
-		cat := nuevoCatalogoBase(t)
-		_ = cat.CatalogarEjercicio("Calcula 3/4 de 120 euros.", []string{"1.1"}, []string{"2.A.2.3."})
-		err := cat.CatalogarEjercicio("Calcula 3/4 de 120 euros.", []string{"1.1"}, []string{"2.A.2.3."})
-		if !errors.Is(err, ErrEjercicioDuplicado) {
-			t.Fatalf("se esperaba %v, se obtuvo: %v", ErrEjercicioDuplicado, err)
-		}
-	})
-
-	t.Run("falla si falta criterio o saber basico", func(t *testing.T) {
-		cat := nuevoCatalogoBase(t)
-		err := cat.CatalogarEjercicio("Ejercicio sin criterios", nil, []string{"2.A.2.3."})
-		if !errors.Is(err, ErrSinJustificacionCurricular) {
-			t.Fatalf("se esperaba %v, se obtuvo: %v", ErrSinJustificacionCurricular, err)
-		}
-	})
-
-	t.Run("falla si el criterio no existe en el catalogo", func(t *testing.T) {
-		cat := nuevoCatalogoBase(t)
-		err := cat.CatalogarEjercicio("Otro ejercicio", []string{"9.9"}, []string{"2.A.2.3."})
-		if !errors.Is(err, ErrCriterioNoEncontrado) {
-			t.Fatalf("se esperaba %v, se obtuvo: %v", ErrCriterioNoEncontrado, err)
-		}
-	})
-
-	t.Run("falla si el saber no existe en el catalogo", func(t *testing.T) {
-		cat := nuevoCatalogoBase(t)
-		err := cat.CatalogarEjercicio("Otro ejercicio", []string{"1.1"}, []string{"9.Z.9."})
-		if !errors.Is(err, ErrSaberNoEncontrado) {
-			t.Fatalf("se esperaba %v, se obtuvo: %v", ErrSaberNoEncontrado, err)
-		}
-	})
+			err := cat.CatalogarEjercicio(tc.enunciado, tc.criterios, tc.saberes)
+			if !errors.Is(err, tc.errEsperado) {
+				t.Fatalf("se esperaba %v, se obtuvo: %v", tc.errEsperado, err)
+			}
+		})
+	}
 }
 
 func TestBuscarEjerciciosPorCriterio(t *testing.T) {
-	nuevoCatalogoConEjercicios := func(t *testing.T) *Catalogo {
-		t.Helper()
-		cat := NuevoCatalogo()
-		_ = cat.RegistrarCriterio("1.1", "Interpretar problemas")
-		_ = cat.RegistrarCriterio("2.1", "Comprobar soluciones")
-		_ = cat.RegistrarSaber("2.A.2.3.", "Números racionales")
-
-		_ = cat.CatalogarEjercicio("Ejercicio B", []string{"1.1"}, []string{"2.A.2.3."})
-		_ = cat.CatalogarEjercicio("Ejercicio A", []string{"1.1"}, []string{"2.A.2.3."})
-		_ = cat.CatalogarEjercicio("Ejercicio C", []string{"2.1"}, []string{"2.A.2.3."})
-		return cat
+	casos := []struct {
+		nombre      string
+		codigo      string
+		want        []string
+		errEsperado error
+	}{
+		{
+			nombre:      "devuelve ejercicios ordenados del criterio",
+			codigo:      "1.1",
+			want:        []string{"Ejercicio A", "Ejercicio B"},
+			errEsperado: nil,
+		},
+		{
+			nombre:      "falla con codigo vacio",
+			codigo:      "   ",
+			want:        nil,
+			errEsperado: ErrCodigoVacio,
+		},
+		{
+			nombre:      "falla si el criterio no existe",
+			codigo:      "9.9",
+			want:        nil,
+			errEsperado: ErrCriterioNoEncontrado,
+		},
 	}
 
-	t.Run("devuelve ejercicios ordenados del criterio", func(t *testing.T) {
-		cat := nuevoCatalogoConEjercicios(t)
-		got, err := cat.BuscarEjerciciosPorCriterio("1.1")
-		if err != nil {
-			t.Fatalf("no se esperaba error, se obtuvo: %v", err)
-		}
-		want := []string{"Ejercicio A", "Ejercicio B"}
-		if !slices.Equal(got, want) {
-			t.Fatalf("se esperaba %v, se obtuvo %v", want, got)
-		}
-	})
+	for _, tc := range casos {
+		t.Run(tc.nombre, func(t *testing.T) {
+			cat := NuevoCatalogo()
+			_ = cat.RegistrarCriterio("1.1", "Interpretar problemas")
+			_ = cat.RegistrarCriterio("2.1", "Comprobar soluciones")
+			_ = cat.RegistrarSaber("2.A.2.3.", "Números racionales")
+			_ = cat.CatalogarEjercicio("Ejercicio B", []string{"1.1"}, []string{"2.A.2.3."})
+			_ = cat.CatalogarEjercicio("Ejercicio A", []string{"1.1"}, []string{"2.A.2.3."})
+			_ = cat.CatalogarEjercicio("Ejercicio C", []string{"2.1"}, []string{"2.A.2.3."})
 
-	t.Run("falla con codigo vacio", func(t *testing.T) {
-		cat := nuevoCatalogoConEjercicios(t)
-		_, err := cat.BuscarEjerciciosPorCriterio("   ")
-		if !errors.Is(err, ErrCodigoVacio) {
-			t.Fatalf("se esperaba %v, se obtuvo: %v", ErrCodigoVacio, err)
-		}
-	})
-
-	t.Run("falla si el criterio no existe", func(t *testing.T) {
-		cat := nuevoCatalogoConEjercicios(t)
-		_, err := cat.BuscarEjerciciosPorCriterio("9.9")
-		if !errors.Is(err, ErrCriterioNoEncontrado) {
-			t.Fatalf("se esperaba %v, se obtuvo: %v", ErrCriterioNoEncontrado, err)
-		}
-	})
+			got, err := cat.BuscarEjerciciosPorCriterio(tc.codigo)
+			if !errors.Is(err, tc.errEsperado) {
+				t.Fatalf("se esperaba %v, se obtuvo: %v", tc.errEsperado, err)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Fatalf("se esperaba %v, se obtuvo %v", tc.want, got)
+			}
+		})
+	}
 }
