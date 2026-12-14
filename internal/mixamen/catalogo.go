@@ -2,91 +2,72 @@ package mixamen
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 )
 
-var (
-	ErrCodigoVacio                = errors.New("el código no puede estar vacío")
-	ErrDescripcionVacia           = errors.New("la descripción no puede estar vacía")
-	ErrCriterioDuplicado          = errors.New("el criterio de evaluación ya está registrado")
-	ErrCriterioNoEncontrado       = errors.New("el criterio de evaluación no existe en el catálogo")
-	ErrSaberDuplicado             = errors.New("el saber básico ya está registrado")
-	ErrSaberNoEncontrado          = errors.New("el saber básico no existe en el catálogo")
-	ErrEnunciadoVacio             = errors.New("el enunciado del ejercicio no puede estar vacío")
-	ErrEjercicioDuplicado         = errors.New("el ejercicio ya está catalogado")
-	ErrSinJustificacionCurricular = errors.New("el ejercicio debe tener al menos un criterio y un saber básico")
-)
-
 type Catalogo struct {
-	criterios              map[string]criterioEvaluacion
-	saberes                map[string]saberBasico
+	criterios              map[string]string
+	saberes                map[string]string
 	ejerciciosPorEnunciado map[string]ejercicioMatematico
 }
 
-func NuevoCatalogo() *Catalogo {
-	return &Catalogo{
-		criterios:              make(map[string]criterioEvaluacion),
-		saberes:                make(map[string]saberBasico),
-		ejerciciosPorEnunciado: make(map[string]ejercicioMatematico),
-	}
-}
-
 func (c *Catalogo) RegistrarCriterio(codigo, descripcion string) error {
-	codigo = strings.TrimSpace(codigo)
-	descripcion = strings.TrimSpace(descripcion)
-
-	nuevo, err := nuevoCriterioEvaluacion(codigo, descripcion)
-	if err != nil {
-		return err
-	}
-	if _, existe := c.criterios[codigo]; existe {
-		return ErrCriterioDuplicado
-	}
-
-	c.criterios[codigo] = nuevo
-	return nil
+	return registrarElemento(&c.criterios, "criterio de evaluación", codigo, descripcion)
 }
 
 func (c *Catalogo) RegistrarSaber(codigo, descripcion string) error {
+	return registrarElemento(&c.saberes, "saber básico", codigo, descripcion)
+}
+
+func registrarElemento(destino *map[string]string, tipo, codigo, descripcion string) error {
 	codigo = strings.TrimSpace(codigo)
 	descripcion = strings.TrimSpace(descripcion)
 
-	nuevo, err := nuevoSaberBasico(codigo, descripcion)
-	if err != nil {
-		return err
+	if codigo == "" {
+		return fmt.Errorf("el código del %s no puede estar vacío", tipo)
 	}
-	if _, existe := c.saberes[codigo]; existe {
-		return ErrSaberDuplicado
+	if descripcion == "" {
+		return fmt.Errorf("la descripción del %s %q no puede estar vacía", tipo, codigo)
+	}
+	if _, existe := (*destino)[codigo]; existe {
+		return fmt.Errorf("el %s %q ya está registrado", tipo, codigo)
 	}
 
-	c.saberes[codigo] = nuevo
+	if *destino == nil {
+		*destino = make(map[string]string)
+	}
+	(*destino)[codigo] = descripcion
 	return nil
 }
 
 func (c *Catalogo) CatalogarEjercicio(enunciado string, codigosCriterios, codigosSaberes []string) error {
 	enunciado = strings.TrimSpace(enunciado)
 	if enunciado == "" {
-		return ErrEnunciadoVacio
+		return errors.New("el enunciado del ejercicio no puede estar vacío")
 	}
 	if _, existe := c.ejerciciosPorEnunciado[enunciado]; existe {
-		return ErrEjercicioDuplicado
+		return errors.New("el ejercicio ya está catalogado")
 	}
 
-	criterios, err := c.resolverCriterios(codigosCriterios)
+	criteriosLimpios, err := validarCodigos(c.criterios, "criterio de evaluación", codigosCriterios)
 	if err != nil {
 		return err
 	}
-	saberes, err := c.resolverSaberes(codigosSaberes)
-	if err != nil {
-		return err
-	}
-
-	ejercicio, err := nuevoEjercicioMatematico(criterios, saberes)
+	saberesLimpios, err := validarCodigos(c.saberes, "saber básico", codigosSaberes)
 	if err != nil {
 		return err
 	}
 
+	ejercicio, err := nuevoEjercicioMatematico(criteriosLimpios, saberesLimpios)
+	if err != nil {
+		return err
+	}
+
+	if c.ejerciciosPorEnunciado == nil {
+		c.ejerciciosPorEnunciado = make(map[string]ejercicioMatematico)
+	}
 	c.ejerciciosPorEnunciado[enunciado] = ejercicio
 	return nil
 }
@@ -94,17 +75,15 @@ func (c *Catalogo) CatalogarEjercicio(enunciado string, codigosCriterios, codigo
 func (c *Catalogo) BuscarEjerciciosPorCriterio(codigo string) ([]string, error) {
 	codigo = strings.TrimSpace(codigo)
 	if codigo == "" {
-		return nil, ErrCodigoVacio
+		return nil, errors.New("el código del criterio de evaluación no puede estar vacío")
 	}
-
-	criterio, existe := c.criterios[codigo]
-	if !existe {
-		return nil, ErrCriterioNoEncontrado
+	if _, existe := c.criterios[codigo]; !existe {
+		return nil, fmt.Errorf("el criterio de evaluación %q no existe en el catálogo", codigo)
 	}
 
 	var resultado []string
 	for enunciado, ej := range c.ejerciciosPorEnunciado {
-		if _, ok := ej.criterios[criterio]; ok {
+		if ej.evaluaCriterio(codigo) {
 			resultado = append(resultado, enunciado)
 		}
 	}
@@ -112,26 +91,17 @@ func (c *Catalogo) BuscarEjerciciosPorCriterio(codigo string) ([]string, error) 
 	return resultado, nil
 }
 
-func (c *Catalogo) resolverCriterios(codigos []string) ([]criterioEvaluacion, error) {
-	res := make([]criterioEvaluacion, 0, len(codigos))
+func validarCodigos(catalogo map[string]string, tipo string, codigos []string) ([]string, error) {
+	limpios := make([]string, 0, len(codigos))
 	for _, cod := range codigos {
-		crit, ok := c.criterios[strings.TrimSpace(cod)]
-		if !ok {
-			return nil, ErrCriterioNoEncontrado
+		limpio := strings.TrimSpace(cod)
+		if limpio == "" {
+			return nil, fmt.Errorf("el código del %s no puede estar vacío", tipo)
 		}
-		res = append(res, crit)
-	}
-	return res, nil
-}
-
-func (c *Catalogo) resolverSaberes(codigos []string) ([]saberBasico, error) {
-	res := make([]saberBasico, 0, len(codigos))
-	for _, cod := range codigos {
-		sab, ok := c.saberes[strings.TrimSpace(cod)]
-		if !ok {
-			return nil, ErrSaberNoEncontrado
+		if _, ok := catalogo[limpio]; !ok {
+			return nil, fmt.Errorf("el %s %q no existe en el catálogo", tipo, limpio)
 		}
-		res = append(res, sab)
+		limpios = append(limpios, limpio)
 	}
-	return res, nil
+	return limpios, nil
 }
