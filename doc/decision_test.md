@@ -1,46 +1,113 @@
 # Elección de herramientas de test (Issue #28)
 
-En este archivo se argumenta la decisión del test runner y la biblioteca de aserciones que se van a utilizar en el proyecto.
+En este documento argumento la elección de las herramientas de testing para el proyecto en Go, separando los tres niveles que intervienen al probar el código: la **biblioteca de aserciones**, el **framework de tests** y el **test runner**.
 
-Para que se entienda la decisión primero voy a explicar que es y para que sirve cada herramienta:
+Para buscar las alternativas he partido de la documentación oficial del paquete estándar de Go (https://pkg.go.dev/testing), el índice oficial de paquetes (https://pkg.go.dev) y la sección *Testing* de Awesome Go (https://github.com/avelino/awesome-go#testing), filtrando herramientas activas y compatibles con la versión de Go del proyecto.
 
-- **Test runner:** busca los ficheros *_test.go*, ejecuta las pruebas y subtests, y muestra los resultados. En Go se hace con el comando **go test** integrado en la propia distribución del lenguaje, o con runners externos como gotestsum o richgo.
-- **Marco de pruebas:** proporcionan la estructura para definir los tests (func TestXxx(t \*testing.T)), agrupar subtests (t.Run), marcar funciones auxiliares (t.Helper) y registrar fallos (t.Fatalf). En Go lo aporta el paquete estándar *testing*.
-- **Biblioteca de aserciones:** son las funciones que comparan el valor obtenido con el esperado y marcan el fallo si no coinciden. Go no incluye una biblioteca de aserciones propiamente dicha, sino que emplea comparaciones nativas del lenguaje (if) y se apoya en funciones de la biblioteca estándar como **errors.Is** o **slices.Equal**, o con bibliotecas externas como testify/assert, matryer/is o ginkgo/gomega.
+---
 
-## Criterios
+## Biblioteca de aserciones
 
-Para buscar alternativas he revisado la documentación oficial de la biblioteca estándar de Go (pkg.go.dev/std), el índice oficial de paquetes (pkg.go.dev) y el catálogo Awesome Go (sección Testing), filtrando por herramientas activas, mantenidas y compatibles con la versión de Go elegida para este proyecto (1.27). Las opciones evaluadas son:
+Es la herramienta encargada de comparar el resultado obtenido en el test con el resultado esperado y marcar el fallo si no coinciden.
 
-- **Test runners:** go test (nativo), gotestsum y richgo.
+### Criterios
 
-- **Bibliotecas de aserciones / marcos:** biblioteca estándar (testing + errors.Is / slices.Equal), testify/assert, matryer/is y ginkgo/gomega.
+1. En mi proyecto, las comprobaciones consisten en verificar si hay error o no, comprobar el mensaje de error y comparar cadenas (string) o listas ordenadas de cadenas ([]string), sin cálculos en coma flotante con margen ni estructuras complejas, por tanto la herramienta debe poder realizar estas comprobaciones.
+2. Tiempo que tarda en ejecutarse, media de go test -count=1 ./... medida con hyperfine (--warmup 3 --runs 30). Uso -count=1 para evitar la caché de Go y medir el coste real de compilar y ejecutar los tests.
 
-Para aceptar o descartar cada opción he establecido tres criterios de aceptación:
+### Opciones evaluadas
 
-- **Sin dependencias externas ni herramientas adicionales:** no debe añadir paquetes de terceros en go.mod ni requerir instalar binarios externos fuera de la cadena estándar de Go en cada entorno o CI.
+- **Sin biblioteca externa (testing + biblioteca estándar):** comprobaciones nativas con if, strings.Contains y slices.Equal, marcando el fallo con t.Fatalf o t.Errorf.
+- **testify (https://github.com/stretchr/testify):** funciones de aserción como assert.NoError, assert.ErrorContains y assert.Equal.
+- **is (https://github.com/matryer/is):** biblioteca minimalista con is.NoErr e is.Equal.
+- **go-cmp (https://github.com/google/go-cmp):** comparación de valores mediante cmp.Diff.
+### Pruebas y resultados
 
-- **Sin escritura en el directorio de código:** al lanzar los tests no se puede crear ningún fichero temporal ni *lockfile* dentro del directorio donde están los fuentes.
+Para comparar las cuatro opciones en igualdad de condiciones, he creado cuatro copias del paquete mixamen en /tmp/bench-mixamen/aserciones/. En cada copia he adaptado las aserciones de TestBuscarEjerciciosPorCriterio a su biblioteca correspondiente manteniendo exactamente los mismos casos de prueba, y he lanzado **hyperfine --warmup 3 --runs 30** ejecutando go test -count=1 ./...
 
-- **Agrupar pruebas, comprobar errores y ver cobertura:** debe permitir organizar casos en subtests dentro de una misma función, comprobar errores esperados y medir la cobertura del código.
+![Medición de las bibliotecas de aserciones](../media/aserciones.png)
 
-## Decisión
+Los resultados obtenidos tras 30 ejecuciones con hyperfine son:
 
-He elegido **go test como *test runner*** y **el paquete estándar testing junto con las comprobaciones nativas del lenguaje (if, errors.Is, slices.Equal) como marco de pruebas y aserciones**.
+- **Sin biblioteca externa (testing + biblioteca estándar):** 127.2 ms ± 1.6 ms
+- **is:** 128.8 ms ± 1.3 ms
+- **go-cmp:** 146.9 ms ± 1.6 ms
+- **testify:** 216.4 ms ± 2.1 ms
 
-  
+### Decisión
 
-- Descarto **testify/assert**, **matryer/is** y **ginkgo/gomega** porque al importarse en los ficheros *_test.go obligan a añadir dependencias externas en go.mod y go.sum.
+Viendo los resultados de la prueba no usaré bibliotecas externas ya que fue la opción más rápida (muy seguida de is).
 
-- Descarto **gotestsum** y **richgo** porque, aunque se instalan con go install como binarios CLI y no modifican go.mod, obligan a instalar y mantener una herramienta externa fuera de la distribución estándar de Go cuando go test -v -cover ya ofrece salida detallada y cálculo de cobertura de serie.
+---
 
-  
-Con lo que trae Go de serie no se añade nada a go.mod, la caché de ejecución se guarda fuera de la carpeta del proyecto (GOCACHE) y podemos agrupar casos en *table-driven tests* con t.Run, verificar errores con errors.Is y medir cobertura con go test -cover sin instalar nada más.
+## Framework de tests
+
+Es la herramienta que organiza los test: permite agruparlos con un nombre, definir funciones auxiliares de preparación (*helpers* / *fixtures*) y controlar su ejecución.
+
+### Criterios
+
+1. Que permita lanzar los subtests en paralelo para verificar el principio **Independent** de F.I.R.S.T. (asegurando que ningún caso depende de otro).
+2. Lo que tarda en ejecutarse, media medida con hyperfine --warmup 3 --runs 30 usando go test -count=1 ./...
+
+### Opciones evaluadas
+
+- **Paquete estándar testing (https://pkg.go.dev/testing):** este paquete está incluido en Go y organiza casos mediante *table-driven tests* (que son test con una tabla de entrada con su correspondiente salida esperada) con t.Run, ejecución paralela con t.Parallel() y funciones auxiliares con t.Helper().
+- **Ginkgo (https://github.com/onsi/ginkgo):** framework de estilo BDD (permite escribir y automatizar test usando un lenguaje natural) con bloques BeforeEach.
+- **GoConvey (https://github.com/smartystreets/goconvey):** framework de estilo BDD con bloques anidados.
+
+### Pruebas y resultados
+
+Para medir los tres frameworks en igualdad de condiciones, he vuelto a adaptar TestBuscarEjerciciosPorCriterio a cada opción en carpetas aisladas dentro de /tmp/bench-mixamen/: usando t.Run en el paquete estándar testing, bloques Describe/It en Ginkgo y bloques Convey anidados en GoConvey. Después he medido 30 ejecuciones con hyperfine --warmup 3 --runs 30 lanzando go test -count=1 ./...:
+
+![Medición de los frameworks de tests](../media/frameworks.png)
+
+Los tiempos obtenidos con hyperfine son:
+
+- **Paquete estándar testing:** 129.1 ms ± 1.7 ms
+- **GoConvey:** 143.3 ms ± 1.6 ms
+- **Ginkgo:** 323.0 ms ± 4.4 ms
+
+### Decisión
+
+Viendo los resultados de la prueba usaré testing porque permite ejecutar los test en paralelo verificando el primer criterio y además es el más rápido.
+
+---
+
+## Test runner
+
+Es la herramienta que localiza los ficheros *_test.go, compila los paquetes de test, los ejecuta e informa de qué tests pasan o fallan.
+
+### Criterios
+
+1. Que solo vuelva a pasar los test cuando ha cambiado el código.
+2. Tiempo medio medido con hyperfine.
+
+### Opciones evaluadas
+
+- **go test (https://pkg.go.dev/cmd/go#hdr-Test_packages):** comando de Go.
+- **Ginkgo CLI (https://github.com/onsi/ginkgo):** comando del proyecto Ginkgo.
+
+### Pruebas y resultados
+
+Para comprobar el primer criterio he lanzado ambas herramientas dos veces seguidas sin modificar nada: go test ./... muestra (cached) y no repite los tests hasta que modifico algún fichero, mientras que ginkgo vuelve a ejecutarlos siempre.
+
+Pasemos con las mediciones del tiempo de ejecución con hyperfine:
+
+![Medición de los test runners](../media/runners.png)
+
+- **go test:** 133.5 ms ± 6.5 ms
+- **Ginkgo CLI:** 137.8 ms ± 2.0 ms
+
+### Decisión
+
+Elijo **go test** porque cumple con el primer criterio y en las mediciones da un tiempo de ejecución ligeramente mejor.
+
+---
 
 ## Principios F.I.R.S.T. aplicados en los tests
 
-- **Fast (Rápidos):** los tests se ejecutan en memoria sobre Catalogo, sin leer ficheros ni usar red, así que tardan milisegundos.
-- **Independent (Independientes):** cada test crea su propio Catalogo nuevo, por lo que una prueba nunca afecta a las demás.
-- **Repeatable (Repetibles):** usan siempre los mismos datos de entrada y ordenan los resultados (ya que en Go los map no tienen orden fijo) para dar la misma salida en cualquier entorno.
-- **Self-validating (Autovalidables):** cada test comprueba por sí solo si pasa o falla con t.Fatalf y errors.Is, sin tener que revisar nada a mano.
-- **Timely (Oportunos):** se escriben junto a cada *issue* antes de dar por terminada cada función de la lógica de negocio.
+- **Fast:** Los test tienen que ser rápidos. Por eso todos los test que he hecho son sobre las estructuras del Catalogo.
+- **Independent:** Ningún test debe depender de otro, para que si falla un test debe ser por lo que comprueba ese test y no por errores de test anteriores. Por ello en cada test creo una nueva instancia de Catalogo.
+- **Repeatable:** Los test deben dar los mismos resultados, independientes de los factores externos como puedan ser: lanzarlos desde distintos ordenadores, sistemas operativos, etc. Por eso uso datos fijos definidos en las tablas de cada test.
+- **Self-validating:** El propio test debe decir si se pasa correctamente o no. Esto lo hacemos comparando la salida con el resultado esperado.
+- **Timely:** Los test se deben ir escribiendo a la vez que se hace la funcionalidad a tratar y no se deben dejar todos para el final. 
