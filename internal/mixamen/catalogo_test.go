@@ -1,241 +1,224 @@
 package mixamen
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 )
 
-func catalogoBase(t *testing.T) Catalogo {
+const rutaCurriculoTest = "testdata/curriculo_1_3_eso.html"
+
+func catalogoOficial(t *testing.T) Catalogo {
 	t.Helper()
 
-	var cat Catalogo
-	if err := cat.RegistrarCriterio("1.1", "Interpretar problemas matemáticos"); err != nil {
-		t.Fatalf("error inesperado al registrar criterio 1.1: %v", err)
-	}
-	if err := cat.RegistrarCriterio("2.1", "Comprobar soluciones"); err != nil {
-		t.Fatalf("error inesperado al registrar criterio 2.1: %v", err)
-	}
-	if err := cat.RegistrarSaber("2.A.2.3.", "Números enteros, fraccionarios, decimales y raíces"); err != nil {
-		t.Fatalf("error inesperado al registrar saber 2.A.2.3.: %v", err)
+	cat, err := NewCatalogo(rutaCurriculoTest)
+	if err != nil {
+		t.Fatalf("error inesperado al cargar el currículo oficial: %v", err)
 	}
 	return cat
 }
 
-func comprobarError(t *testing.T, err error, errEsperado string) {
-	t.Helper()
+func TestNewCatalogo(t *testing.T) {
+	t.Parallel()
 
-	if errEsperado == "" {
-		if err != nil {
-			t.Fatalf("no se esperaba error, pero se obtuvo: %v", err)
+	t.Run("carga criterios y saberes desde el HTML oficial", func(t *testing.T) {
+		t.Parallel()
+		cat := catalogoOficial(t)
+
+		if _, err := cat.Criterio("1.1"); err != nil {
+			t.Fatalf("no se cargó el criterio 1.1: %v", err)
 		}
-		return
-	}
-	if err == nil {
-		t.Fatalf("se esperaba error que contuviera %q, pero err fue nil", errEsperado)
-	}
-	if !strings.Contains(err.Error(), errEsperado) {
-		t.Fatalf("error = %q, se esperaba que contuviera %q", err.Error(), errEsperado)
-	}
+		if _, err := cat.Criterio("10.2"); err != nil {
+			t.Fatalf("no se cargó el criterio 10.2: %v", err)
+		}
+		if _, err := cat.Saber("A.2.3"); err != nil {
+			t.Fatalf("no se cargó el saber A.2.3: %v", err)
+		}
+		if _, err := cat.Saber("F.3.2"); err != nil {
+			t.Fatalf("no se cargó el saber F.3.2: %v", err)
+		}
+	})
+
+	t.Run("falla si el fichero no existe", func(t *testing.T) {
+		t.Parallel()
+		if _, err := NewCatalogo("testdata/no_existe.html"); err == nil {
+			t.Fatal("se esperaba error al abrir un fichero inexistente")
+		}
+	})
+
+	t.Run("falla si el HTML no tiene la estructura esperada", func(t *testing.T) {
+		t.Parallel()
+		rutaInvalida := filepath.Join(t.TempDir(), "invalido.html")
+		if err := os.WriteFile(rutaInvalida, []byte("<html><body>Vacío</body></html>"), 0o600); err != nil {
+			t.Fatalf("no se pudo crear el fichero temporal: %v", err)
+		}
+
+		if _, err := NewCatalogo(rutaInvalida); err == nil {
+			t.Fatal("se esperaba error con un HTML sin sección de saberes básicos")
+		}
+	})
 }
 
-func TestRegistrarCriterio(t *testing.T) {
+func TestObjetosValorCurriculares(t *testing.T) {
 	t.Parallel()
 
-	casos := []struct {
-		nombre      string
-		precargar   bool
-		codigo      string
-		descripcion string
-		errEsperado string
-	}{
-		{nombre: "registra criterio valido", codigo: "1.1", descripcion: "Interpretar problemas", errEsperado: ""},
-		{nombre: "falla con codigo vacio", codigo: "   ", descripcion: "Interpretar problemas", errEsperado: "código"},
-		{nombre: "falla con descripcion vacia", codigo: "1.1", descripcion: "   ", errEsperado: "descripción"},
-		{nombre: "falla con criterio duplicado", precargar: true, codigo: "1.1", descripcion: "Otra descripción", errEsperado: "ya está registrado"},
-	}
+	cat := catalogoOficial(t)
 
-	for _, tc := range casos {
-		t.Run(tc.nombre, func(t *testing.T) {
-			t.Parallel()
-			var cat Catalogo
-			if tc.precargar {
-				if err := cat.RegistrarCriterio("1.1", "Interpretar problemas"); err != nil {
-					t.Fatalf("error inesperado al precargar: %v", err)
-				}
-			}
+	t.Run("extrae CriterioEvaluacion y calcula su afinidad", func(t *testing.T) {
+		t.Parallel()
+		crit, err := cat.Criterio("1.1")
+		if err != nil {
+			t.Fatalf("error inesperado: %v", err)
+		}
+		if crit.Codigo() != "1.1" {
+			t.Fatalf("código = %q, esperado \"1.1\"", crit.Codigo())
+		}
+		if !strings.Contains(crit.Descripcion(), "Interpretar problemas") {
+			t.Fatalf("descripción inesperada: %q", crit.Descripcion())
+		}
+		if crit.Afinidad([]string{"problema", "dato"}) < 2 {
+			t.Fatalf("se esperaba afinidad >= 2, obtenida %d", crit.Afinidad([]string{"problema", "dato"}))
+		}
+		if crit.Afinidad([]string{"hipotenusa"}) != 0 {
+			t.Fatalf("se esperaba afinidad 0 para concepto ajeno, obtenida %d", crit.Afinidad([]string{"hipotenusa"}))
+		}
+	})
 
-			err := cat.RegistrarCriterio(tc.codigo, tc.descripcion)
-			comprobarError(t, err, tc.errEsperado)
-		})
-	}
-}
+	t.Run("extrae SaberBasico y calcula su afinidad", func(t *testing.T) {
+		t.Parallel()
+		saber, err := cat.Saber("A.2.3")
+		if err != nil {
+			t.Fatalf("error inesperado: %v", err)
+		}
+		if saber.Codigo() != "A.2.3" {
+			t.Fatalf("código = %q, esperado \"A.2.3\"", saber.Codigo())
+		}
+		if saber.Bloque() != "Sentido numérico" {
+			t.Fatalf("bloque = %q, esperado \"Sentido numérico\"", saber.Bloque())
+		}
+		if saber.Afinidad([]string{"fraccionario", "decimal", "raiz"}) < 3 {
+			t.Fatalf("se esperaba afinidad >= 3, obtenida %d", saber.Afinidad([]string{"fraccionario", "decimal", "raiz"}))
+		}
+	})
 
-func TestRegistrarSaber(t *testing.T) {
-	t.Parallel()
-
-	casos := []struct {
-		nombre      string
-		precargar   bool
-		codigo      string
-		descripcion string
-		errEsperado string
-	}{
-		{nombre: "registra saber valido", codigo: "2.A.2.3.", descripcion: "Números racionales", errEsperado: ""},
-		{nombre: "falla con codigo vacio", codigo: "   ", descripcion: "Números racionales", errEsperado: "código"},
-		{nombre: "falla con descripcion vacia", codigo: "2.A.2.3.", descripcion: "   ", errEsperado: "descripción"},
-		{nombre: "falla con saber duplicado", precargar: true, codigo: "2.A.2.3.", descripcion: "Otra descripción", errEsperado: "ya está registrado"},
-	}
-
-	for _, tc := range casos {
-		t.Run(tc.nombre, func(t *testing.T) {
-			t.Parallel()
-			var cat Catalogo
-			if tc.precargar {
-				if err := cat.RegistrarSaber("2.A.2.3.", "Números racionales"); err != nil {
-					t.Fatalf("error inesperado al precargar: %v", err)
-				}
-			}
-
-			err := cat.RegistrarSaber(tc.codigo, tc.descripcion)
-			comprobarError(t, err, tc.errEsperado)
-		})
-	}
+	t.Run("falla al pedir codigos inexistentes o vacios", func(t *testing.T) {
+		t.Parallel()
+		if _, err := cat.Criterio("99.9"); err == nil {
+			t.Fatal("se esperaba error para criterio inexistente")
+		}
+		if _, err := cat.Criterio("   "); err == nil {
+			t.Fatal("se esperaba error para código de criterio vacío")
+		}
+		if _, err := cat.Saber("Z.9.9"); err == nil {
+			t.Fatal("se esperaba error para saber inexistente")
+		}
+		if _, err := cat.Saber(""); err == nil {
+			t.Fatal("se esperaba error para código de saber vacío")
+		}
+	})
 }
 
 func TestCatalogarEjercicio(t *testing.T) {
 	t.Parallel()
 
 	casos := []struct {
-		nombre      string
-		precargar   bool
-		enunciado   string
-		criterios   []string
-		saberes     []string
-		errEsperado string
+		nombre           string
+		enunciado        string
+		conceptoEsperado string
+		saberPrincipal   string
+		criterioEsperado string
+		errEsperado      string
 	}{
 		{
-			nombre:      "cataloga ejercicio correctamente",
-			enunciado:   "Calcula 3/4 de 120 euros.",
-			criterios:   []string{"1.1"},
-			saberes:     []string{"2.A.2.3."},
-			errEsperado: "",
+			nombre:           "vincula ejercicio de relacion pitagorica en figuras planas",
+			enunciado:        "Aplica conocimientos previos sobre la relación pitagórica en figuras planas para calcular la hipotenusa de un triángulo rectángulo.",
+			conceptoEsperado: "pitagorica",
+			saberPrincipal:   "C.1.2",
+			criterioEsperado: "5.1",
+		},
+		{
+			nombre:           "vincula ejercicio de ecuaciones y sistemas lineales",
+			enunciado:        "Resuelve ecuaciones y sistemas lineales buscando soluciones en situaciones cotidianas.",
+			conceptoEsperado: "ecuacion",
+			saberPrincipal:   "D.4.3",
+			criterioEsperado: "1.3",
+		},
+		{
+			nombre:           "vincula ejercicio de porcentajes y rebajas de precios",
+			enunciado:        "Interpreta los datos del problema para calcular porcentajes y aumentos porcentuales en rebajas de precios.",
+			conceptoEsperado: "porcentaje",
+			saberPrincipal:   "A.5.3",
+			criterioEsperado: "1.1",
 		},
 		{
 			nombre:      "falla con enunciado vacio",
 			enunciado:   "   ",
-			criterios:   []string{"1.1"},
-			saberes:     []string{"2.A.2.3."},
-			errEsperado: "enunciado",
+			errEsperado: "vacío",
 		},
 		{
-			nombre:      "falla con ejercicio duplicado",
-			precargar:   true,
-			enunciado:   "Calcula 3/4 de 120 euros.",
-			criterios:   []string{"1.1"},
-			saberes:     []string{"2.A.2.3."},
-			errEsperado: "ya está catalogado",
+			nombre:      "falla si no hay conceptos matematicos aislables",
+			enunciado:   "El de la",
+			errEsperado: "conceptos",
 		},
 		{
-			nombre:      "falla si falta criterio",
-			enunciado:   "Ejercicio sin criterios",
-			criterios:   nil,
-			saberes:     []string{"2.A.2.3."},
-			errEsperado: "al menos un criterio y un saber básico",
-		},
-		{
-			nombre:      "falla si falta saber basico",
-			enunciado:   "Ejercicio sin saberes",
-			criterios:   []string{"1.1"},
-			saberes:     nil,
-			errEsperado: "al menos un criterio y un saber básico",
-		},
-		{
-			nombre:      "falla si hay un codigo de criterio vacio",
-			enunciado:   "Ejercicio con codigo vacio",
-			criterios:   []string{"   "},
-			saberes:     []string{"2.A.2.3."},
-			errEsperado: "código",
-		},
-		{
-			nombre:      "falla si el criterio no existe en el catalogo",
-			enunciado:   "Otro ejercicio",
-			criterios:   []string{"9.9"},
-			saberes:     []string{"2.A.2.3."},
-			errEsperado: "criterio de evaluación \"9.9\" no existe",
-		},
-		{
-			nombre:      "falla si el saber no existe en el catalogo",
-			enunciado:   "Otro ejercicio",
-			criterios:   []string{"1.1"},
-			saberes:     []string{"9.Z.9."},
-			errEsperado: "saber básico \"9.Z.9.\" no existe",
+			nombre:      "falla si ningun criterio o saber coincide",
+			enunciado:   "Hola qué tal",
+			errEsperado: "relacionados",
 		},
 	}
 
 	for _, tc := range casos {
 		t.Run(tc.nombre, func(t *testing.T) {
 			t.Parallel()
-			cat := catalogoBase(t)
+			cat := catalogoOficial(t)
 
-			if tc.precargar {
-				if err := cat.CatalogarEjercicio("Calcula 3/4 de 120 euros.", []string{"1.1"}, []string{"2.A.2.3."}); err != nil {
-					t.Fatalf("error inesperado al precargar ejercicio: %v", err)
+			ej, err := cat.CatalogarEjercicio(tc.enunciado)
+			if tc.errEsperado != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.errEsperado) {
+					t.Fatalf("error = %v, se esperaba que contuviera %q", err, tc.errEsperado)
 				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("error inesperado: %v", err)
 			}
 
-			err := cat.CatalogarEjercicio(tc.enunciado, tc.criterios, tc.saberes)
-			comprobarError(t, err, tc.errEsperado)
-
-			if tc.errEsperado == "" {
-				guardados, errBuscar := cat.BuscarEjerciciosPorCriterio("1.1")
-				if errBuscar != nil {
-					t.Fatalf("error al verificar ejercicio guardado: %v", errBuscar)
-				}
-				if !slices.Equal(guardados, []string{tc.enunciado}) {
-					t.Fatalf("ejercicios guardados = %v, esperado [%q]", guardados, tc.enunciado)
-				}
+			if !slices.Contains(ej.Conceptos(), tc.conceptoEsperado) {
+				t.Fatalf("conceptos = %v, falta %q", ej.Conceptos(), tc.conceptoEsperado)
 			}
-		})
-	}
-}
-
-func TestBuscarEjerciciosPorCriterio(t *testing.T) {
-	t.Parallel()
-
-	casos := []struct {
-		nombre      string
-		codigo      string
-		esperado    []string
-		errEsperado string
-	}{
-		{nombre: "devuelve ejercicios ordenados del criterio", codigo: "1.1", esperado: []string{"Ejercicio A", "Ejercicio B"}, errEsperado: ""},
-		{nombre: "falla con codigo vacio", codigo: "   ", esperado: nil, errEsperado: "vacío"},
-		{nombre: "falla si el criterio no existe", codigo: "9.9", esperado: nil, errEsperado: "no existe"},
-	}
-
-	for _, tc := range casos {
-		t.Run(tc.nombre, func(t *testing.T) {
-			t.Parallel()
-			cat := catalogoBase(t)
-			for _, ej := range []struct {
-				enunciado string
-				criterio  string
-			}{
-				{"Ejercicio B", "1.1"},
-				{"Ejercicio A", "1.1"},
-				{"Ejercicio C", "2.1"},
-			} {
-				if err := cat.CatalogarEjercicio(ej.enunciado, []string{ej.criterio}, []string{"2.A.2.3."}); err != nil {
-					t.Fatalf("error inesperado al precargar %q: %v", ej.enunciado, err)
-				}
+			if len(ej.Saberes()) == 0 || ej.Saberes()[0].Codigo() != tc.saberPrincipal {
+				t.Fatalf("saberes = %v, se esperaba %q como principal", ej.Saberes(), tc.saberPrincipal)
 			}
 
-			obtenido, err := cat.BuscarEjerciciosPorCriterio(tc.codigo)
-			comprobarError(t, err, tc.errEsperado)
-			if !slices.Equal(obtenido, tc.esperado) {
-				t.Fatalf("obtenido = %v, esperado = %v", obtenido, tc.esperado)
+			var codigosCriterios []string
+			for _, c := range ej.Criterios() {
+				codigosCriterios = append(codigosCriterios, c.Codigo())
+			}
+			if !slices.Contains(codigosCriterios, tc.criterioEsperado) {
+				t.Fatalf("criterios vinculados = %v, falta %q", codigosCriterios, tc.criterioEsperado)
 			}
 		})
 	}
+
+	t.Run("rechaza ejercicios duplicados y protege sus slices internos", func(t *testing.T) {
+		t.Parallel()
+		cat := catalogoOficial(t)
+		enunciado := "Interpreta los datos del problema para calcular porcentajes y aumentos porcentuales en rebajas de precios."
+
+		ej, err := cat.CatalogarEjercicio(enunciado)
+		if err != nil {
+			t.Fatalf("error inesperado: %v", err)
+		}
+		if _, err := cat.CatalogarEjercicio(enunciado); err == nil {
+			t.Fatal("se esperaba error al catalogar un ejercicio duplicado")
+		}
+
+		conceptos := ej.Conceptos()
+		conceptos[0] = "alterado"
+		if ej.Conceptos()[0] == "alterado" {
+			t.Fatal("el slice interno de conceptos no debería mutar al modificar la copia")
+		}
+	})
 }

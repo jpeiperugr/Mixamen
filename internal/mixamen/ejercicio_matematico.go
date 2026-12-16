@@ -2,49 +2,46 @@ package mixamen
 
 import (
 	"errors"
-	"fmt"
+	"slices"
 	"strings"
 )
 
-type ejercicioMatematico struct {
-	criterios map[string]struct{}
-	saberes   map[string]struct{}
+type EjercicioMatematico struct {
+	enunciado string
+	conceptos []string
+	criterios []CriterioEvaluacion
+	saberes   []SaberBasico
 }
 
-func nuevoEjercicioMatematico(codigosCriterios, codigosSaberes []string) (ejercicioMatematico, error) {
-	if len(codigosCriterios) == 0 || len(codigosSaberes) == 0 {
-		return ejercicioMatematico{}, errors.New("el ejercicio debe tener al menos un criterio y un saber básico")
+func nuevoEjercicioMatematico(enunciado string, conceptos []string, criterios []CriterioEvaluacion, saberes []SaberBasico) (EjercicioMatematico, error) {
+	enunciado = strings.TrimSpace(enunciado)
+	if enunciado == "" {
+		return EjercicioMatematico{}, errors.New("el enunciado del ejercicio no puede estar vacío")
+	}
+	if len(criterios) == 0 || len(saberes) == 0 {
+		return EjercicioMatematico{}, errors.New("no se encontraron criterios o saberes básicos relacionados con el enunciado")
 	}
 
-	criterios, err := aConjunto(codigosCriterios, "criterio de evaluación")
-	if err != nil {
-		return ejercicioMatematico{}, err
-	}
-
-	saberes, err := aConjunto(codigosSaberes, "saber básico")
-	if err != nil {
-		return ejercicioMatematico{}, err
-	}
-
-	return ejercicioMatematico{
-		criterios: criterios,
-		saberes:   saberes,
+	return EjercicioMatematico{
+		enunciado: enunciado,
+		conceptos: slices.Clone(conceptos),
+		criterios: slices.Clone(criterios),
+		saberes:   slices.Clone(saberes),
 	}, nil
 }
 
-func aConjunto(codigos []string, tipo string) (map[string]struct{}, error) {
-	conjunto := make(map[string]struct{}, len(codigos))
-	for _, cod := range codigos {
-		limpio := strings.TrimSpace(cod)
-		if limpio == "" {
-			return nil, fmt.Errorf("el código del %s no puede estar vacío", tipo)
-		}
-		conjunto[limpio] = struct{}{}
-	}
-	return conjunto, nil
+func (e EjercicioMatematico) Enunciado() string {
+	return e.enunciado
 }
 
-func (e ejercicioMatematico) evaluaCriterio(codigoCriterio string) bool {
-	_, ok := e.criterios[codigoCriterio]
-	return ok
+func (e EjercicioMatematico) Conceptos() []string {
+	return slices.Clone(e.conceptos)
+}
+
+func (e EjercicioMatematico) Criterios() []CriterioEvaluacion {
+	return slices.Clone(e.criterios)
+}
+
+func (e EjercicioMatematico) Saberes() []SaberBasico {
+	return slices.Clone(e.saberes)
 }
