@@ -101,13 +101,3 @@ Pasemos con las mediciones del tiempo de ejecución con hyperfine:
 ### Decisión
 
 Elijo **go test** porque cumple con el primer criterio y en las mediciones da un tiempo de ejecución ligeramente mejor.
-
----
-
-## Principios F.I.R.S.T. aplicados en los tests
-
-- **Fast:** Los test tienen que ser rápidos. Por eso todos los test que he hecho son sobre las estructuras del Catalogo.
-- **Independent:** Ningún test debe depender de otro, para que si falla un test debe ser por lo que comprueba ese test y no por errores de test anteriores. Por ello en cada test creo una nueva instancia de Catalogo.
-- **Repeatable:** Los test deben dar los mismos resultados, independientes de los factores externos como puedan ser: lanzarlos desde distintos ordenadores, sistemas operativos, etc. Por eso uso datos fijos definidos en las tablas de cada test.
-- **Self-validating:** El propio test debe decir si se pasa correctamente o no. Esto lo hacemos comparando la salida con el resultado esperado.
-- **Timely:** Los test se deben ir escribiendo a la vez que se hace la funcionalidad a tratar y no se deben dejar todos para el final. 
