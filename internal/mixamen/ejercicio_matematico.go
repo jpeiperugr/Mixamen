@@ -1,6 +1,47 @@
 package mixamen
 
-type ejercicioMatematico struct {
-	criterios map[criterioEvaluacion]struct{}
-	saberes   map[saberBasico]struct{}
+import (
+	"errors"
+	"slices"
+	"strings"
+)
+
+type EjercicioMatematico struct {
+	enunciado string
+	conceptos []string
+	criterios []CriterioEvaluacion
+	saberes   []SaberBasico
+}
+
+func nuevoEjercicioMatematico(enunciado string, conceptos []string, criterios []CriterioEvaluacion, saberes []SaberBasico) (EjercicioMatematico, error) {
+	enunciado = strings.TrimSpace(enunciado)
+	if enunciado == "" {
+		return EjercicioMatematico{}, errors.New("el enunciado del ejercicio no puede estar vacío")
+	}
+	if len(criterios) == 0 || len(saberes) == 0 {
+		return EjercicioMatematico{}, errors.New("no se encontraron criterios o saberes básicos relacionados con el enunciado")
+	}
+
+	return EjercicioMatematico{
+		enunciado: enunciado,
+		conceptos: slices.Clone(conceptos),
+		criterios: slices.Clone(criterios),
+		saberes:   slices.Clone(saberes),
+	}, nil
+}
+
+func (e EjercicioMatematico) Enunciado() string {
+	return e.enunciado
+}
+
+func (e EjercicioMatematico) Conceptos() []string {
+	return slices.Clone(e.conceptos)
+}
+
+func (e EjercicioMatematico) Criterios() []CriterioEvaluacion {
+	return slices.Clone(e.criterios)
+}
+
+func (e EjercicioMatematico) Saberes() []SaberBasico {
+	return slices.Clone(e.saberes)
 }
