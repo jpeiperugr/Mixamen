@@ -1,91 +1,23 @@
-# Elección de herramientas de test (Issue #28)
+# Elección de herramientas de test
 
-En este documento argumento la elección de las herramientas de testing para el proyecto en Go, separando los tres niveles que intervienen al probar el código: la **biblioteca de aserciones**, el **framework de tests** y el **test runner**.
+Todas las comparativas se realizaron en módulos de Go independientes y temporales (un go.mod aislado por opción, eliminados tras obtener las mediciones).
 
-Para buscar las alternativas he partido de la documentación oficial del paquete estándar de Go (https://pkg.go.dev/testing), el índice oficial de paquetes (https://pkg.go.dev) y la sección *Testing* de Awesome Go (https://github.com/avelino/awesome-go#testing), filtrando herramientas activas y compatibles con la versión de Go del proyecto.
+## Criterios de búsqueda
 
----
-
-## Biblioteca de aserciones
-
-Es la herramienta encargada de comparar el resultado obtenido en el test con el resultado esperado y marcar el fallo si no coinciden.
-
-### Criterios
-
-1. En mi proyecto, las comprobaciones consisten en verificar si hay error o no, comprobar el mensaje de error y comparar cadenas (string) o listas ordenadas de cadenas ([]string), sin cálculos en coma flotante con margen ni estructuras complejas, por tanto la herramienta debe poder realizar estas comprobaciones.
-2. Tiempo que tarda en ejecutarse, media de go test -count=1 ./... medida con hyperfine (--warmup 3 --runs 30). Uso -count=1 para evitar la caché de Go y medir el coste real de compilar y ejecutar los tests.
-
-### Opciones evaluadas
-
-- **Sin biblioteca externa (testing + biblioteca estándar):** comprobaciones nativas con if, strings.Contains y slices.Equal, marcando el fallo con t.Fatalf o t.Errorf.
-- **testify (https://github.com/stretchr/testify):** funciones de aserción como assert.NoError, assert.ErrorContains y assert.Equal.
-- **is (https://github.com/matryer/is):** biblioteca minimalista con is.NoErr e is.Equal.
-- **go-cmp (https://github.com/google/go-cmp):** comparación de valores mediante cmp.Diff.
-### Pruebas y resultados
-
-Para comparar las cuatro opciones en igualdad de condiciones, he creado cuatro copias del paquete mixamen en /tmp/bench-mixamen/aserciones/. En cada copia he adaptado las aserciones de TestBuscarEjerciciosPorCriterio a su biblioteca correspondiente manteniendo exactamente los mismos casos de prueba, y he lanzado **hyperfine --warmup 3 --runs 30** ejecutando go test -count=1 ./...
-
-![Medición de las bibliotecas de aserciones](../media/aserciones.png)
-
-Los resultados obtenidos tras 30 ejecuciones con hyperfine son:
-
-- **Sin biblioteca externa (testing + biblioteca estándar):** 127.2 ms ± 1.6 ms
-- **is:** 128.8 ms ± 1.3 ms
-- **go-cmp:** 146.9 ms ± 1.6 ms
-- **testify:** 216.4 ms ± 2.1 ms
-
-### Decisión
-
-Viendo los resultados de la prueba no usaré bibliotecas externas ya que fue la opción más rápida (muy seguida de is).
-
----
-
-## Framework de tests
-
-Es la herramienta que organiza los test: permite agruparlos con un nombre, definir funciones auxiliares de preparación (*helpers* / *fixtures*) y controlar su ejecución.
-
-### Criterios
-
-1. Que permita lanzar los subtests en paralelo para verificar el principio **Independent** de F.I.R.S.T. (asegurando que ningún caso depende de otro).
-2. Lo que tarda en ejecutarse, media medida con hyperfine --warmup 3 --runs 30 usando go test -count=1 ./...
-
-### Opciones evaluadas
-
-- **Paquete estándar testing (https://pkg.go.dev/testing):** este paquete está incluido en Go y organiza casos mediante *table-driven tests* (que son test con una tabla de entrada con su correspondiente salida esperada) con t.Run, ejecución paralela con t.Parallel() y funciones auxiliares con t.Helper().
-- **Ginkgo (https://github.com/onsi/ginkgo):** framework de estilo BDD (permite escribir y automatizar test usando un lenguaje natural) con bloques BeforeEach.
-- **GoConvey (https://github.com/smartystreets/goconvey):** framework de estilo BDD con bloques anidados.
-
-### Pruebas y resultados
-
-Para medir los tres frameworks en igualdad de condiciones, he vuelto a adaptar TestBuscarEjerciciosPorCriterio a cada opción en carpetas aisladas dentro de /tmp/bench-mixamen/: usando t.Run en el paquete estándar testing, bloques Describe/It en Ginkgo y bloques Convey anidados en GoConvey. Después he medido 30 ejecuciones con hyperfine --warmup 3 --runs 30 lanzando go test -count=1 ./...:
-
-![Medición de los frameworks de tests](../media/frameworks.png)
-
-Los tiempos obtenidos con hyperfine son:
-
-- **Paquete estándar testing:** 129.1 ms ± 1.7 ms
-- **GoConvey:** 143.3 ms ± 1.6 ms
-- **Ginkgo:** 323.0 ms ± 4.4 ms
-
-### Decisión
-
-Viendo los resultados de la prueba usaré testing porque permite ejecutar los test en paralelo verificando el primer criterio y además es el más rápido.
-
----
+- Compatibles con la versión de Go del proyecto (go 1.27).
+- Fuentes revisadas (pkg.go.dev, Awesome Go, etc.).
 
 ## Test runner
 
-Es la herramienta que localiza los ficheros *_test.go, compila los paquetes de test, los ejecuta e informa de qué tests pasan o fallan.
-
 ### Criterios
 
-1. Que solo vuelva a pasar los test cuando ha cambiado el código.
+1. Que solo vuelva a pasar los tests cuando ha cambiado el código.
 2. Tiempo medio medido con hyperfine.
 
 ### Opciones evaluadas
 
-- **go test (https://pkg.go.dev/cmd/go#hdr-Test_packages):** comando de Go.
-- **Ginkgo CLI (https://github.com/onsi/ginkgo):** comando del proyecto Ginkgo.
+- go test (https://pkg.go.dev/cmd/go#hdr-Test_packages).
+- Ginkgo CLI (https://github.com/onsi/ginkgo).
 
 ### Pruebas y resultados
 
@@ -95,9 +27,84 @@ Pasemos con las mediciones del tiempo de ejecución con hyperfine:
 
 ![Medición de los test runners](../media/runners.png)
 
-- **go test:** 133.5 ms ± 6.5 ms
-- **Ginkgo CLI:** 137.8 ms ± 2.0 ms
+- **go test:** 131.4 ms ± 2.1 ms
+- **Ginkgo CLI:** 141.0 ms ± 2.1 ms
 
 ### Decisión
 
-Elijo **go test** porque cumple con el primer criterio y en las mediciones da un tiempo de ejecución ligeramente mejor.
+Elijo **go test** porque es un poco más rápido y principalmente porque Ginkgo CLI no cumple con el primer criterio y go test sí.
+
+---
+
+## Framework de tests
+
+### Criterios
+
+1. Lo que tarda en ejecutarse con el test runner elegido, media medida con hyperfine
+### Opciones evaluadas
+
+- testing (https://pkg.go.dev/testing)
+- Ginkgo (https://github.com/onsi/ginkgo)
+- GoConvey (https://github.com/smartystreets/goconvey)
+
+### Pruebas y resultados
+
+Para medir los tres frameworks en igualdad de condiciones, he vuelto a adaptar CatalogarEjercicio a cada opción en carpetas aisladas. Después he medido 50 ejecuciones con hyperfine:
+
+![Medición de los frameworks de tests](../media/frameworks.png)
+
+Los tiempos obtenidos con hyperfine son:
+
+- **testing:** 131.8 ms ± 2.1 ms
+- **GoConvey:** 145.1 ms ± 1.7 ms
+- **Ginkgo:** 344.9 ms ± 5.7 ms
+
+### Decisión
+
+Viendo los resultados de la prueba usaré **testing** porque es el más rápido.
+
+---
+
+## Biblioteca de aserciones
+
+### Criterios
+
+1. Tiempo que tarda en ejecutarse, media de go test medida con hyperfine. Evitando usar la caché de Go y para medir el coste real de compilar y ejecutar los tests.
+2. En caso de que dos bibliotecas obtengan resultados muy similares se hará un desempate midiendo el tiempo de un millón de aserciones y se elegirá la que sea más rápida en resolverlas.
+
+### Opciones evaluadas
+
+- stdlib
+- testify 
+- is
+- go-cmp
+
+### Pruebas y resultados
+
+Para comparar las cuatro opciones en igualdad de condiciones, he adaptado las aserciones de CatalogarEjercicio a cada biblioteca manteniendo los mismos casos de prueba:
+
+![Medición de las bibliotecas de aserciones](../media/aserciones.png)
+
+Los resultados obtenidos tras 50 ejecuciones con hyperfine son:
+
+- **stdlib:** 131.7 ms ± 1.7 ms
+- **is:** 132.5 ms ± 1.9 ms
+- **go-cmp:** 152.0 ms ± 1.8 ms
+- **testify:** 220.5 ms ± 3.4 ms
+
+Vemos que la diferencia entre stdlib e is es mínima por lo que hacemos el desempate:
+
+#### Desempate
+
+Resultados del desempate:
+
+![Desempate](../media/desempate_aserciones.png)
+
+- **stdlib:** 10.9 ms ± 0.2 ms
+- **is:** 169.0 ms ± 1.2 ms
+
+### Decisión
+
+Viendo los resultados del desempate elijo usar stdlib (la biblioteca estándar de Go) ya que obtuvo un mejor resultado.
+
+
