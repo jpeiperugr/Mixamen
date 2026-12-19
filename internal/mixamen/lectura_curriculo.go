@@ -1,6 +1,7 @@
 package mixamen
 
 import (
+	"errors"
 	"fmt"
 	"html"
 	"os"
@@ -9,11 +10,21 @@ import (
 )
 
 var (
-	reCriterio = regexp.MustCompile(`<li[^>]*>\s*(\d+\.\d+)\.\s*([^<]+)</li>`)
-	reBloque   = regexp.MustCompile(`<strong>([A-F])\.\s*([^<]+)</strong>`)
-	reApartado = regexp.MustCompile(`<li[^>]*>\s*(\d+)\.\s*([^<\n]+)`)
-	reItem     = regexp.MustCompile(`<li[^>]*>([^<]+)</li>`)
+	reSeccionSaberes = regexp.MustCompile(`(?i)<strong>\s*Saberes\s+b(?:&aacute;|á|&#225;)sicos\s*</strong>`)
+	reFooter         = regexp.MustCompile(`(?i)<footer\b`)
+	reCriterio       = regexp.MustCompile(`<li[^>]*>\s*(\d+\.\d+)\.\s*([^<]+)</li>`)
+	reBloque         = regexp.MustCompile(`<strong>([A-Z])\.\s*([^<]+)</strong>`)
+	reApartado       = regexp.MustCompile(`<li[^>]*>\s*(\d+)\.\s*([^<\r\n]+)`)
+	reItem           = regexp.MustCompile(`<li[^>]*>([^<]+)</li>`)
 )
+
+func CargarCatalogoHTML(rutaHTML string) (*Catalogo, error) {
+	criterios, saberes, err := leerCurriculoHTML(rutaHTML)
+	if err != nil {
+		return nil, err
+	}
+	return NewCatalogo(criterios, saberes)
+}
 
 func leerCurriculoHTML(rutaHTML string) ([]CriterioEvaluacion, []SaberBasico, error) {
 	datos, err := os.ReadFile(rutaHTML)
@@ -21,19 +32,28 @@ func leerCurriculoHTML(rutaHTML string) ([]CriterioEvaluacion, []SaberBasico, er
 		return nil, nil, fmt.Errorf("no se pudo leer el currículo %q: %w", rutaHTML, err)
 	}
 
-	partes := strings.SplitN(string(datos), "<strong>Saberes b&aacute;sicos</strong>", 2)
-	if len(partes) != 2 {
-		return nil, nil, fmt.Errorf("el HTML no contiene la sección de saberes básicos")
+	contenido := string(datos)
+	loc := reSeccionSaberes.FindStringIndex(contenido)
+	if loc == nil {
+		return nil, nil, errors.New("el HTML no contiene la sección de saberes básicos")
 	}
 
-	criterios, err := extraerCriterios(partes[0])
+	seccionCriterios := contenido[:loc[0]]
+	seccionSaberes := contenido[loc[1]:]
+	if footerLoc := reFooter.FindStringIndex(seccionSaberes); footerLoc != nil {
+		seccionSaberes = seccionSaberes[:footerLoc[0]]
+	}
+
+	criterios, err := extraerCriterios(seccionCriterios)
 	if err != nil {
 		return nil, nil, err
 	}
-	saberes, err := extraerSaberes(partes[1])
+
+	saberes, err := extraerSaberes(seccionSaberes)
 	if err != nil {
 		return nil, nil, err
 	}
+
 	return criterios, saberes, nil
 }
 
@@ -45,8 +65,7 @@ func extraerCriterios(seccionHTML string) ([]CriterioEvaluacion, error) {
 
 	criterios := make([]CriterioEvaluacion, 0, len(coincidencias))
 	for _, m := range coincidencias {
-		desc := limpiarHTML(m[2])
-		crit, err := nuevoCriterioEvaluacion(m[1], desc)
+		crit, err := NewCriterioEvaluacion(m[1], limpiarHTML(m[2]))
 		if err != nil {
 			return nil, err
 		}
@@ -76,7 +95,7 @@ func extraerSaberes(seccionHTML string) ([]SaberBasico, error) {
 		if m := reItem.FindStringSubmatch(linea); m != nil && letraBloque != "" && numApartado != "" {
 			contadorItem++
 			codigo := fmt.Sprintf("%s.%s.%d", letraBloque, numApartado, contadorItem)
-			saber, err := nuevoSaberBasico(codigo, nombreBloque, limpiarHTML(m[1]))
+			saber, err := NewSaberBasico(codigo, nombreBloque, limpiarHTML(m[1]))
 			if err != nil {
 				return nil, err
 			}
@@ -91,5 +110,5 @@ func extraerSaberes(seccionHTML string) ([]SaberBasico, error) {
 }
 
 func limpiarHTML(texto string) string {
-	return strings.TrimSpace(html.UnescapeString(texto))
+	return strings.Join(strings.Fields(html.UnescapeString(texto)), " ")
 }
