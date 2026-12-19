@@ -1,9 +1,11 @@
 package mixamen
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 var replacerTildes = strings.NewReplacer(
@@ -11,14 +13,17 @@ var replacerTildes = strings.NewReplacer(
 )
 
 var palabrasVacias = map[string]struct{}{
-	"ante": {}, "bajo": {}, "cada": {}, "como": {}, "cual": {}, "cuando": {},
-	"desde": {}, "donde": {}, "entre": {}, "esta": {}, "este": {}, "estos": {},
-	"forma": {}, "formas": {}, "hacer": {}, "hacia": {}, "hasta": {}, "mediante": {},
-	"modo": {}, "modos": {}, "otros": {}, "otras": {}, "para": {}, "pero": {},
-	"puede": {}, "pueden": {}, "sobre": {}, "tiene": {}, "tienen": {}, "todo": {},
-	"todos": {}, "todas": {}, "usar": {}, "usando": {}, "uso": {}, "utilizar": {},
-	"utilizando": {}, "vida": {}, "cotidiana": {}, "diferentes": {}, "diversas": {},
-	"calcula": {}, "resuelve": {}, "determina": {}, "halla": {}, "indica": {},
+	"ante": {}, "bajo": {}, "cada": {}, "calcula": {}, "calcular": {},
+	"como": {}, "cotidiana": {}, "cotidiano": {}, "cual": {}, "cuando": {},
+	"desde": {}, "determina": {}, "determinar": {}, "diferente": {},
+	"diversa": {}, "diverso": {}, "donde": {}, "entonces": {}, "entre": {},
+	"esas": {}, "esos": {}, "esta": {}, "estan": {}, "este": {}, "esto": {},
+	"forma": {}, "hacer": {}, "hacia": {}, "halla": {}, "hallar": {},
+	"hasta": {}, "indica": {}, "indicar": {}, "mediante": {}, "modo": {},
+	"otra": {}, "otro": {}, "para": {}, "pero": {}, "puede": {}, "pueden": {},
+	"resuelve": {}, "resolver": {}, "sentido": {}, "sobre": {}, "tiene": {},
+	"tienen": {}, "toda": {}, "todo": {}, "unas": {}, "unos": {}, "usar": {},
+	"usando": {}, "utilizar": {}, "utilizando": {}, "vida": {},
 }
 
 func aislarConceptos(texto string) []string {
@@ -30,7 +35,7 @@ func aislarConceptos(texto string) []string {
 	vistos := make(map[string]struct{}, len(palabras))
 	var conceptos []string
 	for _, p := range palabras {
-		if len(p) < 4 {
+		if utf8.RuneCountInString(p) < 4 {
 			continue
 		}
 		if _, ignorar := palabrasVacias[p]; ignorar {
@@ -49,16 +54,35 @@ func aislarConceptos(texto string) []string {
 	return conceptos
 }
 
+var palabrasInvariables = map[string]struct{}{
+	"atlas": {}, "jueves": {}, "lunes": {}, "martes": {},
+	"menos": {}, "miercoles": {}, "viernes": {}, "virus": {},
+}
+
 func normalizarPlural(palabra string) string {
-	if len(palabra) > 5 && strings.HasSuffix(palabra, "ces") {
+	n := utf8.RuneCountInString(palabra)
+	if n <= 4 || strings.HasSuffix(palabra, "sis") {
+		return palabra
+	}
+	if _, ok := palabrasInvariables[palabra]; ok {
+		return palabra
+	}
+	if strings.HasSuffix(palabra, "ces") &&
+		!strings.HasSuffix(palabra, "tices") &&
+		!strings.HasSuffix(palabra, "dices") {
 		return palabra[:len(palabra)-3] + "z"
 	}
-	for _, sufijo := range []string{"les", "res", "des", "nes"} {
-		if len(palabra) > 5 && strings.HasSuffix(palabra, sufijo) {
+	for _, sufijo := range []string{"ales", "eles", "iles", "oles", "ules", "ades", "udes", "ones", "enes", "anes", "unes"} {
+		if n >= 6 && strings.HasSuffix(palabra, sufijo) {
 			return palabra[:len(palabra)-2]
 		}
 	}
-	if len(palabra) > 4 && strings.HasSuffix(palabra, "s") {
+	for _, sufijo := range []string{"ares", "ores"} {
+		if n >= 5 && strings.HasSuffix(palabra, sufijo) {
+			return palabra[:len(palabra)-2]
+		}
+	}
+	if strings.HasSuffix(palabra, "s") {
 		return palabra[:len(palabra)-1]
 	}
 	return palabra
@@ -66,9 +90,17 @@ func normalizarPlural(palabra string) string {
 
 func contarCoincidencias(base, consulta []string) int {
 	total := 0
-	for _, c := range consulta {
-		if slices.Contains(base, c) {
+	i, j := 0, 0
+	for i < len(base) && j < len(consulta) {
+		switch cmp.Compare(base[i], consulta[j]) {
+		case -1:
+			i++
+		case 1:
+			j++
+		default:
 			total++
+			i++
+			j++
 		}
 	}
 	return total

@@ -1,8 +1,8 @@
 package mixamen
 
 import (
+	"errors"
 	"fmt"
-	"slices"
 	"strings"
 )
 
@@ -12,12 +12,12 @@ type CriterioEvaluacion struct {
 	conceptos   []string
 }
 
-func nuevoCriterioEvaluacion(codigo, descripcion string) (CriterioEvaluacion, error) {
+func NewCriterioEvaluacion(codigo, descripcion string) (CriterioEvaluacion, error) {
 	codigo = strings.TrimSpace(codigo)
 	descripcion = strings.TrimSpace(descripcion)
 
 	if codigo == "" {
-		return CriterioEvaluacion{}, fmt.Errorf("el código del criterio de evaluación no puede estar vacío")
+		return CriterioEvaluacion{}, errors.New("el código del criterio de evaluación no puede estar vacío")
 	}
 	if descripcion == "" {
 		return CriterioEvaluacion{}, fmt.Errorf("la descripción del criterio %q no puede estar vacía", codigo)
@@ -38,10 +38,6 @@ func (c CriterioEvaluacion) Descripcion() string {
 	return c.descripcion
 }
 
-func (c CriterioEvaluacion) Conceptos() []string {
-	return slices.Clone(c.conceptos)
-}
-
-func (c CriterioEvaluacion) Afinidad(conceptos []string) int {
+func (c CriterioEvaluacion) afinidad(conceptos []string) int {
 	return contarCoincidencias(c.conceptos, conceptos)
 }
