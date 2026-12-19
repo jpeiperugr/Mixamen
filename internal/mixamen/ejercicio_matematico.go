@@ -13,13 +13,19 @@ type EjercicioMatematico struct {
 	saberes   []SaberBasico
 }
 
-func nuevoEjercicioMatematico(enunciado string, conceptos []string, criterios []CriterioEvaluacion, saberes []SaberBasico) (EjercicioMatematico, error) {
+func newEjercicioMatematico(enunciado string, conceptos []string, criterios []CriterioEvaluacion, saberes []SaberBasico) (EjercicioMatematico, error) {
 	enunciado = strings.TrimSpace(enunciado)
 	if enunciado == "" {
 		return EjercicioMatematico{}, errors.New("el enunciado del ejercicio no puede estar vacío")
 	}
-	if len(criterios) == 0 || len(saberes) == 0 {
-		return EjercicioMatematico{}, errors.New("no se encontraron criterios o saberes básicos relacionados con el enunciado")
+	if len(conceptos) == 0 {
+		return EjercicioMatematico{}, errors.New("no se encontraron conceptos relacionados con el enunciado")
+	}
+	if len(criterios) == 0 {
+		return EjercicioMatematico{}, errors.New("no se encontraron criterios de evaluación relacionados con el enunciado")
+	}
+	if len(saberes) == 0 {
+		return EjercicioMatematico{}, errors.New("no se encontraron saberes básicos relacionados con el enunciado")
 	}
 
 	return EjercicioMatematico{

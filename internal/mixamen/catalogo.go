@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -16,28 +17,29 @@ type Catalogo struct {
 	ejercicios map[string]EjercicioMatematico
 }
 
-func NewCatalogo(rutaHTML string) (Catalogo, error) {
-	listaCriterios, listaSaberes, err := leerCurriculoHTML(rutaHTML)
-	if err != nil {
-		return Catalogo{}, err
-	}
-
-	cat := Catalogo{
+func NewCatalogo(listaCriterios []CriterioEvaluacion, listaSaberes []SaberBasico) (*Catalogo, error) {
+	cat := &Catalogo{
 		criterios:  make(map[string]CriterioEvaluacion, len(listaCriterios)),
 		saberes:    make(map[string]SaberBasico, len(listaSaberes)),
 		ejercicios: make(map[string]EjercicioMatematico),
 	}
 
 	for _, c := range listaCriterios {
+		if c.Codigo() == "" {
+			return nil, errors.New("el criterio no puede tener código vacío")
+		}
 		if _, dup := cat.criterios[c.Codigo()]; dup {
-			return Catalogo{}, fmt.Errorf("criterio duplicado %q en el currículo", c.Codigo())
+			return nil, fmt.Errorf("criterio duplicado %q en el catálogo", c.Codigo())
 		}
 		cat.criterios[c.Codigo()] = c
 	}
 
 	for _, s := range listaSaberes {
+		if s.Codigo() == "" {
+			return nil, errors.New("el saber básico no puede tener código vacío")
+		}
 		if _, dup := cat.saberes[s.Codigo()]; dup {
-			return Catalogo{}, fmt.Errorf("saber básico duplicado %q en el currículo", s.Codigo())
+			return nil, fmt.Errorf("saber básico duplicado %q en el catálogo", s.Codigo())
 		}
 		cat.saberes[s.Codigo()] = s
 	}
@@ -46,7 +48,8 @@ func NewCatalogo(rutaHTML string) (Catalogo, error) {
 }
 
 func (c *Catalogo) Criterio(codigo string) (CriterioEvaluacion, error) {
-	crit, ok := c.criterios[strings.TrimSpace(codigo)]
+	codigo = strings.TrimSpace(codigo)
+	crit, ok := c.criterios[codigo]
 	if !ok {
 		return CriterioEvaluacion{}, fmt.Errorf("el criterio %q no existe en el catálogo", codigo)
 	}
@@ -54,7 +57,8 @@ func (c *Catalogo) Criterio(codigo string) (CriterioEvaluacion, error) {
 }
 
 func (c *Catalogo) Saber(codigo string) (SaberBasico, error) {
-	saber, ok := c.saberes[strings.TrimSpace(codigo)]
+	codigo = strings.TrimSpace(codigo)
+	saber, ok := c.saberes[codigo]
 	if !ok {
 		return SaberBasico{}, fmt.Errorf("el saber básico %q no existe en el catálogo", codigo)
 	}
@@ -66,7 +70,9 @@ func (c *Catalogo) CatalogarEjercicio(enunciado string) (EjercicioMatematico, er
 	if enunciado == "" {
 		return EjercicioMatematico{}, errors.New("el enunciado del ejercicio no puede estar vacío")
 	}
-	if _, existe := c.ejercicios[enunciado]; existe {
+
+	clave := claveEnunciado(enunciado)
+	if _, existe := c.ejercicios[clave]; existe {
 		return EjercicioMatematico{}, errors.New("el ejercicio ya está catalogado")
 	}
 
@@ -75,31 +81,33 @@ func (c *Catalogo) CatalogarEjercicio(enunciado string) (EjercicioMatematico, er
 		return EjercicioMatematico{}, errors.New("no se pudieron aislar conceptos matemáticos en el enunciado")
 	}
 
-	criterios := c.seleccionarCriterios(conceptos)
-	saberes := c.seleccionarSaberes(conceptos)
+	criterios := seleccionarMasAfines(c.criterios, conceptos)
+	saberes := seleccionarMasAfines(c.saberes, conceptos)
 
-	ej, err := nuevoEjercicioMatematico(enunciado, conceptos, criterios, saberes)
+	ej, err := newEjercicioMatematico(enunciado, conceptos, criterios, saberes)
 	if err != nil {
 		return EjercicioMatematico{}, err
 	}
 
-	if c.ejercicios == nil {
-		c.ejercicios = make(map[string]EjercicioMatematico)
-	}
-	c.ejercicios[enunciado] = ej
+	c.ejercicios[clave] = ej
 	return ej, nil
 }
 
-func (c *Catalogo) seleccionarCriterios(conceptos []string) []CriterioEvaluacion {
+type vinculable interface {
+	Codigo() string
+	afinidad(conceptos []string) int
+}
+
+func seleccionarMasAfines[T vinculable](elementos map[string]T, conceptos []string) []T {
 	type candidato struct {
-		crit  CriterioEvaluacion
+		elem  T
 		score int
 	}
 
 	var candidatos []candidato
-	for _, crit := range c.criterios {
-		if score := crit.Afinidad(conceptos); score > 0 {
-			candidatos = append(candidatos, candidato{crit: crit, score: score})
+	for _, elem := range elementos {
+		if score := elem.afinidad(conceptos); score > 0 {
+			candidatos = append(candidatos, candidato{elem: elem, score: score})
 		}
 	}
 
@@ -107,41 +115,36 @@ func (c *Catalogo) seleccionarCriterios(conceptos []string) []CriterioEvaluacion
 		if res := cmp.Compare(b.score, a.score); res != 0 {
 			return res
 		}
-		return cmp.Compare(a.crit.Codigo(), b.crit.Codigo())
+		return compararCodigos(a.elem.Codigo(), b.elem.Codigo())
 	})
 
 	limite := min(len(candidatos), maxVinculosPorTipo)
-	res := make([]CriterioEvaluacion, limite)
+	res := make([]T, limite)
 	for i := range limite {
-		res[i] = candidatos[i].crit
+		res[i] = candidatos[i].elem
 	}
 	return res
 }
 
-func (c *Catalogo) seleccionarSaberes(conceptos []string) []SaberBasico {
-	type candidato struct {
-		saber SaberBasico
-		score int
-	}
-
-	var candidatos []candidato
-	for _, saber := range c.saberes {
-		if score := saber.Afinidad(conceptos); score > 0 {
-			candidatos = append(candidatos, candidato{saber: saber, score: score})
+func compararCodigos(a, b string) int {
+	pa := strings.Split(a, ".")
+	pb := strings.Split(b, ".")
+	for i := range min(len(pa), len(pb)) {
+		na, errA := strconv.Atoi(pa[i])
+		nb, errB := strconv.Atoi(pb[i])
+		if errA == nil && errB == nil {
+			if res := cmp.Compare(na, nb); res != 0 {
+				return res
+			}
+			continue
 		}
-	}
-
-	slices.SortFunc(candidatos, func(a, b candidato) int {
-		if res := cmp.Compare(b.score, a.score); res != 0 {
+		if res := cmp.Compare(pa[i], pb[i]); res != 0 {
 			return res
 		}
-		return cmp.Compare(a.saber.Codigo(), b.saber.Codigo())
-	})
-
-	limite := min(len(candidatos), maxVinculosPorTipo)
-	res := make([]SaberBasico, limite)
-	for i := range limite {
-		res[i] = candidatos[i].saber
 	}
-	return res
+	return cmp.Compare(len(pa), len(pb))
+}
+
+func claveEnunciado(enunciado string) string {
+	return strings.ToLower(strings.Join(strings.Fields(enunciado), " "))
 }
