@@ -15,9 +15,9 @@ func crearCriterio(t *testing.T, codigo, descripcion string) CriterioEvaluacion 
 	return crit
 }
 
-func crearSaber(t *testing.T, codigo, bloque, descripcion string) SaberBasico {
+func crearSaber(t *testing.T, codigo, descripcion string) SaberBasico {
 	t.Helper()
-	saber, err := NewSaberBasico(codigo, bloque, descripcion)
+	saber, err := NewSaberBasico(codigo, descripcion)
 	if err != nil {
 		t.Fatalf("error inesperado al crear saber %q: %v", codigo, err)
 	}
@@ -33,11 +33,11 @@ func catalogoDePrueba(t *testing.T) *Catalogo {
 		crearCriterio(t, "12.1", "Calcular la hipotenusa de un triángulo"),
 	}
 	saberes := []SaberBasico{
-		crearSaber(t, "A.2.1", "Sentido algebraico", "Ecuaciones lineales"),
-		crearSaber(t, "A.3.1", "Sentido algebraico", "Ecuaciones lineales"),
-		crearSaber(t, "A.10.1", "Sentido algebraico", "Ecuaciones lineales"),
-		crearSaber(t, "A.11.1", "Sentido algebraico", "Ecuaciones lineales"),
-		crearSaber(t, "C.1.1", "Sentido espacial", "Triángulos e hipotenusa"),
+		crearSaber(t, "A.2.1", "Ecuaciones lineales"),
+		crearSaber(t, "A.3.1", "Ecuaciones lineales"),
+		crearSaber(t, "A.10.1", "Ecuaciones lineales"),
+		crearSaber(t, "A.11.1", "Ecuaciones lineales"),
+		crearSaber(t, "C.1.1", "Triángulos e hipotenusa"),
 	}
 
 	cat, err := NewCatalogo(criterios, saberes)
@@ -104,7 +104,7 @@ func TestNewCatalogo(t *testing.T) {
 
 	t.Run("rechaza entradas inválidas o duplicadas", func(t *testing.T) {
 		crit := crearCriterio(t, "1.1", "Ecuaciones lineales")
-		saber := crearSaber(t, "A.1.1", "Bloque A", "Ecuaciones lineales")
+		saber := crearSaber(t, "A.1.1", "Ecuaciones lineales")
 
 		casos := []struct {
 			nombre    string
@@ -170,9 +170,8 @@ func TestObjetosCurriculares(t *testing.T) {
 		}{
 			{"criterio sin código", func() error { _, err := NewCriterioEvaluacion("  ", "desc"); return err }},
 			{"criterio sin descripción", func() error { _, err := NewCriterioEvaluacion("1.1", "  "); return err }},
-			{"saber sin código", func() error { _, err := NewSaberBasico("", "Bloque", "desc"); return err }},
-			{"saber sin bloque", func() error { _, err := NewSaberBasico("A.1.1", "  ", "desc"); return err }},
-			{"saber sin descripción", func() error { _, err := NewSaberBasico("A.1.1", "Bloque", "  "); return err }},
+			{"saber sin código", func() error { _, err := NewSaberBasico("", "desc"); return err }},
+			{"saber sin descripción", func() error { _, err := NewSaberBasico("A.1.1", "  "); return err }},
 		}
 
 		for _, tc := range casos {
@@ -196,19 +195,6 @@ func TestObjetosCurriculares(t *testing.T) {
 		}
 	})
 
-	t.Run("no incluye el nombre del bloque en la afinidad del saber básico", func(t *testing.T) {
-		saber := crearSaber(t, "A.1.1", "Sentido numérico", "Porcentajes y razones")
-
-		if saber.Bloque() != "Sentido numérico" {
-			t.Fatalf("bloque = %q, esperado %q", saber.Bloque(), "Sentido numérico")
-		}
-		if obtenida := saber.afinidad([]string{"numerico", "sentido"}); obtenida != 0 {
-			t.Fatalf("afinidad por palabras del bloque = %d, esperada 0", obtenida)
-		}
-		if obtenida := saber.afinidad([]string{"porcentaje"}); obtenida != 1 {
-			t.Fatalf("afinidad por concepto de descripción = %d, esperada 1", obtenida)
-		}
-	})
 }
 
 func TestCatalogarEjercicio(t *testing.T) {
