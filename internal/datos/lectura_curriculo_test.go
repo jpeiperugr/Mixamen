@@ -3,6 +3,7 @@ package datos
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -92,5 +93,39 @@ func TestCargarCatalogoHTMLErrores(t *testing.T) {
 				t.Fatalf("se esperaba error para %q", caso.nombre)
 			}
 		})
+	}
+}
+
+func TestCatalogarEjercicioConCurriculoReal(t *testing.T) {
+	cat, err := CargarCatalogoHTML("testdata/curriculo_1_3_eso.html")
+	if err != nil {
+		t.Fatalf("error al cargar el currículo real: %v", err)
+	}
+
+	ej, err := cat.CatalogarEjercicio("Resuelve la ecuación 2x + 3 = 7")
+	if err != nil {
+		t.Fatalf("no se pudo catalogar un ejercicio real de ecuaciones: %v", err)
+	}
+
+	var criterios, saberes []string
+	for _, c := range ej.Criterios() {
+		criterios = append(criterios, c.Codigo())
+	}
+	for _, s := range ej.Saberes() {
+		saberes = append(saberes, s.Codigo())
+	}
+
+	t.Logf("conceptos: %v", ej.Conceptos())
+	t.Logf("criterios: %v", criterios)
+	t.Logf("saberes: %v", saberes)
+
+	if !slices.Equal(ej.Conceptos(), []string{"ecuacion"}) {
+		t.Fatalf("conceptos = %v, esperado [ecuacion]", ej.Conceptos())
+	}
+	if len(criterios) == 0 || len(saberes) == 0 {
+		t.Fatalf("HU001 requiere criterios y saberes; criterios=%v saberes=%v", criterios, saberes)
+	}
+	if !slices.Contains(saberes, "D.4.3") || !slices.Contains(saberes, "D.4.4") {
+		t.Fatalf("se esperaban los saberes D.4.3 y D.4.4, obtenidos: %v", saberes)
 	}
 }

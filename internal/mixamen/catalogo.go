@@ -92,6 +92,12 @@ func (c *Catalogo) CatalogarEjercicio(enunciado string) (EjercicioMatematico, er
 	criterios := seleccionarMasAfines(c.criterios, conceptos)
 	saberes := seleccionarMasAfines(c.saberes, conceptos)
 
+	if len(criterios) == 0 && len(saberes) > 0 {
+		criterios = seleccionarMasAfines(c.criterios, conceptosDe(saberes))
+	} else if len(saberes) == 0 && len(criterios) > 0 {
+		saberes = seleccionarMasAfines(c.saberes, conceptosDe(criterios))
+	}
+
 	ej, err := newEjercicioMatematico(enunciado, conceptos, criterios, saberes)
 	if err != nil {
 		return EjercicioMatematico{}, err
@@ -103,6 +109,7 @@ func (c *Catalogo) CatalogarEjercicio(enunciado string) (EjercicioMatematico, er
 
 type vinculable interface {
 	Codigo() string
+	Descripcion() string
 	afinidad(conceptos []string) int
 }
 
@@ -114,6 +121,15 @@ func (c *Catalogo) filtrarEnVocabulario(conceptos []string) []string {
 		}
 	}
 	return filtrados
+}
+
+func conceptosDe[T vinculable](elementos []T) []string {
+	var b strings.Builder
+	for _, elem := range elementos {
+		b.WriteString(elem.Descripcion())
+		b.WriteByte(' ')
+	}
+	return aislarConceptos(b.String())
 }
 
 func seleccionarMasAfines[T vinculable](elementos map[string]T, conceptos []string) []T {

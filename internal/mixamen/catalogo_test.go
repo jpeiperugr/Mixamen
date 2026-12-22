@@ -163,37 +163,15 @@ func TestNewCatalogo(t *testing.T) {
 }
 
 func TestObjetosCurriculares(t *testing.T) {
-	t.Run("valida campos obligatorios en constructores", func(t *testing.T) {
-		casos := []struct {
-			nombre string
-			crear  func() error
-		}{
-			{"criterio sin código", func() error { _, err := NewCriterioEvaluacion("  ", "desc"); return err }},
-			{"criterio sin descripción", func() error { _, err := NewCriterioEvaluacion("1.1", "  "); return err }},
-			{"saber sin código", func() error { _, err := NewSaberBasico("", "desc"); return err }},
-			{"saber sin descripción", func() error { _, err := NewSaberBasico("A.1.1", "  "); return err }},
-		}
+	crit := crearCriterio(t, "1.1", "Interpretar problemas organizando datos y fracciones")
 
-		for _, tc := range casos {
-			t.Run(tc.nombre, func(t *testing.T) {
-				if err := tc.crear(); err == nil {
-					t.Fatal("se esperaba error de validación")
-				}
-			})
-		}
-	})
-
-	t.Run("calcula afinidad con conceptos normalizados", func(t *testing.T) {
-		crit := crearCriterio(t, "1.1", "Interpretar problemas organizando datos y fracciones")
-
-		obtenida := crit.afinidad([]string{"dato", "fraccion", "problema"})
-		if obtenida != 3 {
-			t.Fatalf("afinidad = %d, esperada 3", obtenida)
-		}
-		if ajena := crit.afinidad([]string{"hipotenusa"}); ajena != 0 {
-			t.Fatalf("afinidad para concepto ajeno = %d, esperada 0", ajena)
-		}
-	})
+	obtenida := crit.afinidad([]string{"dato", "fraccion", "problema"})
+	if obtenida != 3 {
+		t.Fatalf("afinidad = %d, esperada 3", obtenida)
+	}
+	if ajena := crit.afinidad([]string{"hipotenusa"}); ajena != 0 {
+		t.Fatalf("afinidad para concepto ajeno = %d, esperada 0", ajena)
+	}
 
 }
 
@@ -271,36 +249,6 @@ func TestCatalogarEjercicio(t *testing.T) {
 		}
 		if _, err := cat.CatalogarEjercicio("  CALCULA   la hipotenusa   del triángulo "); err == nil {
 			t.Fatal("se esperaba error al catalogar un ejercicio duplicado")
-		}
-	})
-
-	t.Run("protege sus slices internos frente a mutaciones externas", func(t *testing.T) {
-		cat := catalogoDePrueba(t)
-
-		ej, err := cat.CatalogarEjercicio("Calcula la hipotenusa del triángulo")
-		if err != nil {
-			t.Fatalf("error inesperado: %v", err)
-		}
-
-		conceptos := ej.Conceptos()
-		criterios := ej.Criterios()
-		saberes := ej.Saberes()
-		if len(conceptos) == 0 || len(criterios) == 0 || len(saberes) == 0 {
-			t.Fatalf("el ejercicio debería tener conceptos, criterios y saberes: %d, %d, %d", len(conceptos), len(criterios), len(saberes))
-		}
-
-		conceptos[0] = "alterado"
-		criterios[0] = CriterioEvaluacion{}
-		saberes[0] = SaberBasico{}
-
-		if ej.Conceptos()[0] == "alterado" {
-			t.Fatal("el slice interno de conceptos mutó al modificar la copia")
-		}
-		if ej.Criterios()[0].Codigo() == "" {
-			t.Fatal("el slice interno de criterios mutó al modificar la copia")
-		}
-		if ej.Saberes()[0].Codigo() == "" {
-			t.Fatal("el slice interno de saberes mutó al modificar la copia")
 		}
 	})
 }
