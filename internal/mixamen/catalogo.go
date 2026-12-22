@@ -34,7 +34,7 @@ func NewCatalogo(listaCriterios []CriterioEvaluacion, listaSaberes []SaberBasico
 			return nil, fmt.Errorf("criterio duplicado %q en el catálogo", c.Codigo())
 		}
 		cat.criterios[c.Codigo()] = c
-		for _, concepto := range aislarConceptos(c.Descripcion()) {
+		for _, concepto := range aislarTerminos(c.Descripcion()) {
 			cat.vocabulario[concepto] = struct{}{}
 		}
 	}
@@ -47,7 +47,7 @@ func NewCatalogo(listaCriterios []CriterioEvaluacion, listaSaberes []SaberBasico
 			return nil, fmt.Errorf("saber básico duplicado %q en el catálogo", s.Codigo())
 		}
 		cat.saberes[s.Codigo()] = s
-		for _, concepto := range aislarConceptos(s.Descripcion()) {
+		for _, concepto := range aislarTerminos(s.Descripcion()) {
 			cat.vocabulario[concepto] = struct{}{}
 		}
 	}
@@ -84,7 +84,7 @@ func (c *Catalogo) CatalogarEjercicio(enunciado string) (EjercicioMatematico, er
 		return EjercicioMatematico{}, errors.New("el ejercicio ya está catalogado")
 	}
 
-	conceptos := c.filtrarEnVocabulario(aislarConceptos(enunciado))
+	conceptos := c.filtrarEnVocabulario(aislarTerminos(enunciado))
 	if len(conceptos) == 0 {
 		return EjercicioMatematico{}, errors.New("no se pudieron aislar conceptos matemáticos en el enunciado")
 	}
@@ -129,7 +129,7 @@ func conceptosDe[T vinculable](elementos []T) []string {
 		b.WriteString(elem.Descripcion())
 		b.WriteByte(' ')
 	}
-	return aislarConceptos(b.String())
+	return aislarTerminos(b.String())
 }
 
 func seleccionarMasAfines[T vinculable](elementos map[string]T, conceptos []string) []T {

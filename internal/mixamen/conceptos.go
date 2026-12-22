@@ -26,7 +26,7 @@ var palabrasVacias = map[string]struct{}{
 	"usando": {}, "utilizar": {}, "utilizando": {}, "vida": {},
 }
 
-func aislarConceptos(texto string) []string {
+func aislarTerminos(texto string) []string {
 	limpio := replacerTildes.Replace(strings.ToLower(texto))
 	palabras := strings.FieldsFunc(limpio, func(r rune) bool {
 		return !unicode.IsLetter(r)

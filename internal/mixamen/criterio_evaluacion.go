@@ -26,7 +26,7 @@ func NewCriterioEvaluacion(codigo, descripcion string) (CriterioEvaluacion, erro
 	return CriterioEvaluacion{
 		codigo:      codigo,
 		descripcion: descripcion,
-		conceptos:   aislarConceptos(descripcion),
+		conceptos:   aislarTerminos(descripcion),
 	}, nil
 }
 

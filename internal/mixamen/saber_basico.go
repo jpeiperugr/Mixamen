@@ -26,7 +26,7 @@ func NewSaberBasico(codigo, descripcion string) (SaberBasico, error) {
 	return SaberBasico{
 		codigo:      codigo,
 		descripcion: descripcion,
-		conceptos:   aislarConceptos(descripcion),
+		conceptos:   aislarTerminos(descripcion),
 	}, nil
 }
 

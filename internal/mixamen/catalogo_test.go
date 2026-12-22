@@ -82,7 +82,7 @@ func TestAislarConceptos(t *testing.T) {
 
 	for _, tc := range casos {
 		t.Run(tc.nombre, func(t *testing.T) {
-			obtenido := aislarConceptos(tc.texto)
+			obtenido := aislarTerminos(tc.texto)
 			if !slices.Equal(obtenido, tc.esperado) {
 				t.Fatalf("aislarConceptos(%q) = %v, esperado %v", tc.texto, obtenido, tc.esperado)
 			}
