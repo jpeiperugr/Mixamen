@@ -21,11 +21,8 @@ func newEjercicioMatematico(enunciado string, conceptos []string, criterios []Cr
 	if len(conceptos) == 0 {
 		return EjercicioMatematico{}, errors.New("no se encontraron conceptos relacionados con el enunciado")
 	}
-	if len(criterios) == 0 {
-		return EjercicioMatematico{}, errors.New("no se encontraron criterios de evaluación relacionados con el enunciado")
-	}
-	if len(saberes) == 0 {
-		return EjercicioMatematico{}, errors.New("no se encontraron saberes básicos relacionados con el enunciado")
+	if len(criterios) == 0 || len(saberes) == 0 {
+		return EjercicioMatematico{}, errors.New("es necesario vincular el ejercicio al menos a criterios de evaluación y saberes básicos")
 	}
 
 	return EjercicioMatematico{
