@@ -42,7 +42,7 @@ func TestCargarCatalogoHTMLReal(t *testing.T) {
 		}
 		const esperadoSaber = "Estrategias de fomento de la curiosidad, la iniciativa, la perseverancia y la resiliencia en el aprendizaje de las matemáticas."
 		if !strings.Contains(descSaber, esperadoSaber) {
-			t.Fatalf("saber C.3.2 inesperado:\nobtenido: %q\ndebía contener: %q", descSaber, esperadoSaber)
+			t.Fatalf("saber F.1.2 inesperado:\nobtenido: %q\ndebía contener: %q", descSaber, esperadoSaber)
 		}
 	})
 }
