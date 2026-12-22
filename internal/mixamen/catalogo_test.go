@@ -235,6 +235,10 @@ func TestCatalogarEjercicio(t *testing.T) {
 		if err != nil {
 			t.Fatalf("error inesperado: %v", err)
 		}
+		catSoloSaber, err := NewCatalogo(nil, []SaberBasico{crearSaber(t, "A.1.1", "Ecuaciones lineales")})
+		if err != nil {
+			t.Fatalf("error inesperado: %v", err)
+		}
 
 		casos := []struct {
 			nombre      string
@@ -244,7 +248,8 @@ func TestCatalogarEjercicio(t *testing.T) {
 		}{
 			{"enunciado vacío", catalogoDePrueba(t), "   ", "vacío"},
 			{"sin conceptos aislables", catalogoDePrueba(t), "el de la año", "conceptos"},
-			{"sin criterios coincidentes", catalogoDePrueba(t), "Calcula la derivada del polinomio", "criterios"},
+			{"sin conceptos del currículo", catalogoDePrueba(t), "Juan compra una camiseta de 20 euros", "conceptos"},
+			{"sin criterios coincidentes", catSoloSaber, "Resuelve la ecuación lineal", "criterios"},
 			{"sin saberes coincidentes", catSoloCrit, "Calcula la derivada", "saberes"},
 		}
 
