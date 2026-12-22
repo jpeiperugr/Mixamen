@@ -19,7 +19,7 @@ func TestCargarCatalogoHTMLReal(t *testing.T) {
 		t.Fatal("el catálogo devuelto no debería ser nil")
 	}
 
-	t.Run("extrae criterios y saberes reales sin HTML residual", func(t *testing.T) {
+	t.Run("extrae criterio 8.1 y saber F.1.2 reales sin HTML residual", func(t *testing.T) {
 		crit, err := catalogo.Criterio("8.1")
 		if err != nil {
 			t.Fatalf("no se encontró el criterio 8.1")
