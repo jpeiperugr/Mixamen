@@ -106,6 +106,6 @@ Los resultados obtenidos tras 50 ejecuciones con hyperfine son:
 
 ### Decisión
 
-Dado que entre sin biblioteca externa e is han tenido resultados tan similares dado que sus márgenes de error se solapan. Aplico el segundo criterio de no añadir dependencias externas y me quedo sin usar bibliotecas externas (if + testing).
+Dado que entre sin biblioteca externa e is han tenido resultados tan similares y que sus márgenes de error se solapa, aplico el segundo criterio de no añadir dependencias externas y me quedo sin usar bibliotecas externas (if + testing).
 
 
