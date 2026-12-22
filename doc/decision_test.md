@@ -6,6 +6,7 @@ Todas las comparativas se realizaron en módulos de Go independientes y temporal
 
 - Compatibles con la versión de Go del proyecto (go 1.27).
 - Fuentes revisadas (pkg.go.dev, Awesome Go, etc.).
+- Que permitan escribir tests auto-validables.
 
 ## Test runner
 
@@ -38,8 +39,7 @@ Elijo **go test** porque es más rápido.
 ### Criterios
 
 1. Estilo de escritura de los tests (clásico/imperativo de Go frente a BDD).
-2. Que permita escribir tests auto-validables.
-3. Lo que tarda en ejecutarse con el test runner elegido, media medida con hyperfine.
+2. Lo que tarda en ejecutarse con el test runner elegido, media medida con hyperfine.
 
 ### Opciones evaluadas
 
@@ -74,7 +74,7 @@ Los tiempos obtenidos con hyperfine son:
 
 ### Decisión
 
-Viendo los resultados de la prueba usaré **testing** porque es el más rápido, mantiene el estilo de Go y se pueden hacer test auto-validables con if + t.Error/t.Fatal.
+Viendo los resultados de la prueba usaré **testing** porque es el más rápido y mantiene el estilo de Go.
 
 ---
 
@@ -83,41 +83,29 @@ Viendo los resultados de la prueba usaré **testing** porque es el más rápido,
 ### Criterios
 
 1. Tiempo que tarda en ejecutarse, media de go test medida con hyperfine.
-2. En caso de que dos bibliotecas obtengan resultados muy similares se hará un desempate midiendo el tiempo de un millón de aserciones y se elegirá la que sea más rápida en resolverlas.
+2. En caso de que dos bibliotecas obtengan resultados muy similares se priorizará no añadir dependencias externas al proyecto.
 
 ### Opciones evaluadas
 
 - sin biblioteca externa (if + testing) (https://pkg.go.dev/testing)
 - testify (https://github.com/stretchr/testify)
 - is (https://github.com/matryer/is)
-- go-cmp (https://github.com/google/go-cmp)
 
 ### Pruebas y resultados
 
-Para comparar las cuatro opciones en igualdad de condiciones, he adaptado las aserciones de CatalogarEjercicio a cada biblioteca manteniendo los mismos casos de prueba:
+Para comparar las tres opciones en igualdad de condiciones, he adaptado las aserciones de CatalogarEjercicio a cada biblioteca manteniendo los mismos casos de prueba:
 
 ![Medición de las bibliotecas de aserciones](../media/aserciones.png)
+(Se descarta go-cmp, presente en la imagen, por no ser una biblioteca de aserciones, sino comparador de valores)
 
 Los resultados obtenidos tras 50 ejecuciones con hyperfine son:
 
 - **sin biblioteca externa (if + testing):** 131.7 ms ± 1.7 ms
 - **is:** 132.5 ms ± 1.9 ms
-- **go-cmp:** 152.0 ms ± 1.8 ms
 - **testify:** 220.5 ms ± 3.4 ms
-
-Vemos que la diferencia entre sin biblioteca externa (if + testing) e is es mínima por lo que hacemos el desempate:
-
-#### Desempate
-
-Resultados del desempate:
-
-![Desempate](../media/desempate_aserciones.png)
-
-- **sin biblioteca externa (if + testing):** 10.9 ms ± 0.2 ms
-- **is:** 169.0 ms ± 1.2 ms
 
 ### Decisión
 
-Viendo los resultados del desempate, elijo no usar biblioteca externa (if + testing) ya que obtuvo un mejor resultado.
+Dado que entre sin biblioteca externa e is han tenido resultados tan similares dado que sus márgenes de error se solapan. Aplico el segundo criterio de no añadir dependencias externas y me quedo sin usar bibliotecas externas (if + testing).
 
 
