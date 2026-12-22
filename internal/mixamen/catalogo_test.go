@@ -47,7 +47,7 @@ func catalogoDePrueba(t *testing.T) *Catalogo {
 	return cat
 }
 
-func TestAislarConceptos(t *testing.T) {
+func TestAislarTerminos(t *testing.T) {
 	casos := []struct {
 		nombre   string
 		texto    string
@@ -84,7 +84,7 @@ func TestAislarConceptos(t *testing.T) {
 		t.Run(tc.nombre, func(t *testing.T) {
 			obtenido := aislarTerminos(tc.texto)
 			if !slices.Equal(obtenido, tc.esperado) {
-				t.Fatalf("aislarConceptos(%q) = %v, esperado %v", tc.texto, obtenido, tc.esperado)
+				t.Fatalf("aislarTerminos(%q) = %v, esperado %v", tc.texto, obtenido, tc.esperado)
 			}
 		})
 	}
