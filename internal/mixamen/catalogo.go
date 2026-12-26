@@ -14,7 +14,6 @@ const maxVinculosPorTipo = 3
 type Catalogo struct {
 	criterios              map[string]CriterioEvaluacion
 	saberes                map[string]SaberBasico
-	vocabulario            map[string]struct{}
 	ejerciciosPorEnunciado map[string]EjercicioMatematico
 }
 
@@ -22,7 +21,6 @@ func NewCatalogo(listaCriterios []CriterioEvaluacion, listaSaberes []SaberBasico
 	cat := &Catalogo{
 		criterios:              make(map[string]CriterioEvaluacion, len(listaCriterios)),
 		saberes:                make(map[string]SaberBasico, len(listaSaberes)),
-		vocabulario:            make(map[string]struct{}),
 		ejerciciosPorEnunciado: make(map[string]EjercicioMatematico),
 	}
 
@@ -34,9 +32,6 @@ func NewCatalogo(listaCriterios []CriterioEvaluacion, listaSaberes []SaberBasico
 			return nil, fmt.Errorf("criterio duplicado %q en el catálogo", c.Codigo())
 		}
 		cat.criterios[c.Codigo()] = c
-		for _, concepto := range aislarTerminos(c.Descripcion()) {
-			cat.vocabulario[concepto] = struct{}{}
-		}
 	}
 
 	for _, s := range listaSaberes {
@@ -47,9 +42,6 @@ func NewCatalogo(listaCriterios []CriterioEvaluacion, listaSaberes []SaberBasico
 			return nil, fmt.Errorf("saber básico duplicado %q en el catálogo", s.Codigo())
 		}
 		cat.saberes[s.Codigo()] = s
-		for _, concepto := range aislarTerminos(s.Descripcion()) {
-			cat.vocabulario[concepto] = struct{}{}
-		}
 	}
 
 	return cat, nil
@@ -84,7 +76,7 @@ func (c *Catalogo) CatalogarEjercicio(enunciado string) (EjercicioMatematico, er
 		return EjercicioMatematico{}, errors.New("el ejercicio ya está catalogado")
 	}
 
-	conceptos := c.filtrarEnVocabulario(aislarTerminos(enunciado))
+	conceptos := aislarTerminos(enunciado)
 	if len(conceptos) == 0 {
 		return EjercicioMatematico{}, errors.New("no se pudieron aislar conceptos matemáticos en el enunciado")
 	}
@@ -111,16 +103,6 @@ type vinculable interface {
 	Codigo() string
 	Descripcion() string
 	afinidad(conceptos []string) int
-}
-
-func (c *Catalogo) filtrarEnVocabulario(conceptos []string) []string {
-	var filtrados []string
-	for _, concepto := range conceptos {
-		if _, ok := c.vocabulario[concepto]; ok {
-			filtrados = append(filtrados, concepto)
-		}
-	}
-	return filtrados
 }
 
 func conceptosDe[T vinculable](elementos []T) []string {

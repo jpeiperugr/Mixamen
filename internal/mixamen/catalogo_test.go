@@ -226,7 +226,7 @@ func TestCatalogarEjercicio(t *testing.T) {
 		}{
 			{"enunciado vacío", catalogoDePrueba(t), "   ", "vacío"},
 			{"sin conceptos aislables", catalogoDePrueba(t), "el de la año", "conceptos"},
-			{"sin conceptos del currículo", catalogoDePrueba(t), "Juan compra una camiseta de 20 euros", "conceptos"},
+			{"sin vinculos currículares", catalogoDePrueba(t), "Juan compra una camiseta de 20 euros", "criterios"},
 			{"sin criterios coincidentes", catSoloSaber, "Resuelve la ecuación lineal", "criterios"},
 			{"sin saberes coincidentes", catSoloCrit, "Calcula la derivada", "saberes"},
 		}
