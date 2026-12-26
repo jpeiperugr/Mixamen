@@ -9,8 +9,6 @@ import (
 	"strings"
 )
 
-const maxVinculosPorTipo = 3
-
 type Catalogo struct {
 	criterios              map[string]CriterioEvaluacion
 	saberes                map[string]SaberBasico
@@ -82,77 +80,23 @@ func (c *Catalogo) CatalogarEjercicio(enunciado string) (EjercicioMatematico, er
 		return EjercicioMatematico{}, errors.New("el ejercicio ya está catalogado")
 	}
 
-	conceptos, _ := c.identificarConceptos(enunciado)
+	conceptos, codigos := c.identificarConceptos(enunciado)
 	if len(conceptos) == 0 {
 		return EjercicioMatematico{}, errors.New("no se pudieron aislar conceptos matemáticos en el enunciado")
 	}
 
-	var claves []string
-	for _, con := range conceptos {
-		claves = append(claves, aislarTerminos(con)...)
-	}
-	slices.Sort(claves)
-	claves = slices.Compact(claves)
-
-	criterios := seleccionarMasAfines(c.criterios, claves)
-	saberes := seleccionarMasAfines(c.saberes, claves)
-
-	if len(criterios) == 0 && len(saberes) > 0 {
-		criterios = seleccionarMasAfines(c.criterios, conceptosDe(saberes))
-	} else if len(saberes) == 0 && len(criterios) > 0 {
-		saberes = seleccionarMasAfines(c.saberes, conceptosDe(criterios))
+	saberes := make([]SaberBasico, len(codigos))
+	for i, cod := range codigos {
+		saberes[i] = c.saberes[cod]
 	}
 
-	ej, err := newEjercicioMatematico(enunciado, conceptos, criterios, saberes)
+	ej, err := newEjercicioMatematico(enunciado, conceptos, nil, saberes)
 	if err != nil {
 		return EjercicioMatematico{}, err
 	}
 
 	c.ejerciciosPorEnunciado[clave] = ej
 	return ej, nil
-}
-
-type vinculable interface {
-	Codigo() string
-	Descripcion() string
-	afinidad(conceptos []string) int
-}
-
-func conceptosDe[T vinculable](elementos []T) []string {
-	var b strings.Builder
-	for _, elem := range elementos {
-		b.WriteString(elem.Descripcion())
-		b.WriteByte(' ')
-	}
-	return aislarTerminos(b.String())
-}
-
-func seleccionarMasAfines[T vinculable](elementos map[string]T, conceptos []string) []T {
-	type candidato struct {
-		elem  T
-		score int
-	}
-
-	var candidatos []candidato
-	for _, elem := range elementos {
-		if score := elem.afinidad(conceptos); score > 0 {
-			candidatos = append(candidatos, candidato{elem: elem, score: score})
-		}
-	}
-
-	slices.SortFunc(candidatos, func(a, b candidato) int {
-		if res := cmp.Compare(b.score, a.score); res != 0 {
-			return res
-		}
-		return compararCodigos(a.elem.Codigo(), b.elem.Codigo())
-	})
-
-	limite := min(len(candidatos), maxVinculosPorTipo)
-	res := make([]T, limite)
-	for i := range limite {
-		res[i] = candidatos[i].elem
-	}
-	return res
 }
 
 func compararCodigos(a, b string) int {

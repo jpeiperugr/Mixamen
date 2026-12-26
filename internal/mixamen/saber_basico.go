@@ -9,7 +9,6 @@ import (
 type SaberBasico struct {
 	codigo      string
 	descripcion string
-	conceptos   []string
 }
 
 func NewSaberBasico(codigo, descripcion string) (SaberBasico, error) {
@@ -26,7 +25,6 @@ func NewSaberBasico(codigo, descripcion string) (SaberBasico, error) {
 	return SaberBasico{
 		codigo:      codigo,
 		descripcion: descripcion,
-		conceptos:   aislarTerminos(descripcion),
 	}, nil
 }
 
@@ -36,8 +34,4 @@ func (s SaberBasico) Codigo() string {
 
 func (s SaberBasico) Descripcion() string {
 	return s.descripcion
-}
-
-func (s SaberBasico) afinidad(conceptos []string) int {
-	return contarCoincidencias(s.conceptos, conceptos)
 }

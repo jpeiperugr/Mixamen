@@ -136,37 +136,118 @@ func TestCargarCatalogoHTMLErrores(t *testing.T) {
 	}
 }
 
-func TestCatalogarEjercicioConCurriculoReal(t *testing.T) {
-	cat, err := CargarCatalogoHTML("testdata/curriculo_1_3_eso.html")
+func TestCatalogarCasosRealesCurriculo(t *testing.T) {
+	cat, err := CargarCatalogoHTML(filepath.Join("testdata", "curriculo_1_3_eso.html"))
 	if err != nil {
 		t.Fatalf("error al cargar el currículo real: %v", err)
 	}
 
-	ej, err := cat.CatalogarEjercicio("Resuelve la ecuación 2x + 3 = 7")
-	if err != nil {
-		t.Fatalf("no se pudo catalogar un ejercicio real de ecuaciones: %v", err)
+	casos := []struct {
+		nombre            string
+		enunciado         string
+		esperaError       bool
+		esperadosConcepto []string
+		esperadosSaberes  []string
+	}{
+		{
+			nombre:      "caso 1: rechaza prosa pedagógica sin conceptos matemáticos",
+			enunciado:   "María trabaja en grupo con otras personas y toma decisiones sobre su aprendizaje",
+			esperaError: true,
+		},
+		{
+			nombre:            "caso 2: media y mediana vinculan E.1.4 con criterio pendiente",
+			enunciado:         "Calcula la media y la mediana de 3, 5, 7, 9",
+			esperadosConcepto: []string{"media", "mediana"},
+			esperadosSaberes:  []string{"E.1.4"},
+		},
+		{
+			nombre:            "caso 3: hipotenusa del triángulo vincula C.1.1 y C.1.2 con criterio pendiente",
+			enunciado:         "Calcula la hipotenusa del triángulo",
+			esperadosConcepto: []string{"hipotenusa", "triángulo"},
+			esperadosSaberes:  []string{"C.1.1", "C.1.2"},
+		},
+		{
+			nombre:            "caso 4: ecuación sin tecnología vincula solo D.4.3",
+			enunciado:         "Resuelve la ecuación 2x + 3 = 7",
+			esperadosConcepto: []string{"ecuación"},
+			esperadosSaberes:  []string{"D.4.3"},
+		},
+		{
+			nombre:            "caso 5: área de rectángulo vincula B.2.1 y C.1.1 sin B.2.2",
+			enunciado:         "Calcula el área de un rectángulo de base 5 y altura 3",
+			esperadosConcepto: []string{"rectángulo", "área"},
+			esperadosSaberes:  []string{"B.2.1", "C.1.1"},
+		},
+		{
+			nombre:            "caso 6: máximo común divisor vincula solo A.4.1",
+			enunciado:         "Calcula el máximo común divisor de 12 y 18",
+			esperadosConcepto: []string{"máximo común divisor"},
+			esperadosSaberes:  []string{"A.4.1"},
+		},
+		{
+			nombre:            "ecuación con calculadora sí añade D.4.4",
+			enunciado:         "Resuelve la ecuación 2x + 3 = 7 con calculadora",
+			esperadosConcepto: []string{"ecuación"},
+			esperadosSaberes:  []string{"D.4.3", "D.4.4"},
+		},
+		{
+			nombre:            "ecuación sin usar calculadora no añade D.4.4",
+			enunciado:         "Resuelve la ecuación 2x + 3 = 7 sin usar calculadora",
+			esperadosConcepto: []string{"ecuación"},
+			esperadosSaberes:  []string{"D.4.3"},
+		},
+		{
+			nombre:            "área de cilindro sí añade B.2.2",
+			enunciado:         "Calcula el área de un cilindro",
+			esperadosConcepto: []string{"cilindro", "área"},
+			esperadosSaberes:  []string{"B.2.1", "B.2.2", "C.1.1"},
+		},
+		{
+			nombre:      "expresión simbólica sin palabras del diccionario da error",
+			enunciado:   "2x + 3 = 7",
+			esperaError: true,
+		},
+		{
+			nombre:      "fracciones puramente simbólicas dan error",
+			enunciado:   "3/4 + 2/5",
+			esperaError: true,
+		},
+		{
+			nombre:      "unidades abreviadas sin palabras del diccionario dan error",
+			enunciado:   "Convierte 3 km a m",
+			esperaError: true,
+		},
 	}
 
-	var criterios, saberes []string
-	for _, c := range ej.Criterios() {
-		criterios = append(criterios, c.Codigo())
-	}
-	for _, s := range ej.Saberes() {
-		saberes = append(saberes, s.Codigo())
-	}
+	for _, tc := range casos {
+		t.Run(tc.nombre, func(t *testing.T) {
+			ej, err := cat.CatalogarEjercicio(tc.enunciado)
+			if tc.esperaError {
+				if err == nil {
+					t.Fatalf("se esperaba error para %q, pero se catalogó con conceptos=%v", tc.enunciado, ej.Conceptos())
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("error inesperado para %q: %v", tc.enunciado, err)
+			}
 
-	t.Logf("conceptos: %v", ej.Conceptos())
-	t.Logf("criterios: %v", criterios)
-	t.Logf("saberes: %v", saberes)
+			if !slices.Equal(ej.Conceptos(), tc.esperadosConcepto) {
+				t.Fatalf("conceptos = %v, esperados %v", ej.Conceptos(), tc.esperadosConcepto)
+			}
 
-	if !slices.Equal(ej.Conceptos(), []string{"ecuación"}) {
-		t.Fatalf("conceptos = %v, esperado [ecuación]", ej.Conceptos())
-	}
-	if len(criterios) == 0 || len(saberes) == 0 {
-		t.Fatalf("HU001 requiere criterios y saberes; criterios=%v saberes=%v", criterios, saberes)
-	}
-	if !slices.Contains(saberes, "D.4.3") || !slices.Contains(saberes, "D.4.4") {
-		t.Fatalf("se esperaban los saberes D.4.3 y D.4.4, obtenidos: %v", saberes)
+			var saberes []string
+			for _, s := range ej.Saberes() {
+				saberes = append(saberes, s.Codigo())
+			}
+			if !slices.Equal(saberes, tc.esperadosSaberes) {
+				t.Fatalf("saberes = %v, esperados %v", saberes, tc.esperadosSaberes)
+			}
+
+			if len(ej.Criterios()) != 0 || !ej.CriterioPendiente() || ej.Aviso() == "" {
+				t.Fatalf("se esperaba criterio pendiente con aviso; criterios=%v pendiente=%v aviso=%q", ej.Criterios(), ej.CriterioPendiente(), ej.Aviso())
+			}
+		})
 	}
 }
 

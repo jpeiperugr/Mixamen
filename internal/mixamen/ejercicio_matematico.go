@@ -21,8 +21,8 @@ func newEjercicioMatematico(enunciado string, conceptos []string, criterios []Cr
 	if len(conceptos) == 0 {
 		return EjercicioMatematico{}, errors.New("no se encontraron conceptos relacionados con el enunciado")
 	}
-	if len(criterios) == 0 || len(saberes) == 0 {
-		return EjercicioMatematico{}, errors.New("es necesario vincular el ejercicio al menos a criterios de evaluación y saberes básicos")
+	if len(saberes) == 0 {
+		return EjercicioMatematico{}, errors.New("es necesario vincular el ejercicio al menos a un saber básico")
 	}
 
 	return EjercicioMatematico{
@@ -32,7 +32,6 @@ func newEjercicioMatematico(enunciado string, conceptos []string, criterios []Cr
 		saberes:   slices.Clone(saberes),
 	}, nil
 }
-
 func (e EjercicioMatematico) Enunciado() string {
 	return e.enunciado
 }
@@ -47,4 +46,15 @@ func (e EjercicioMatematico) Criterios() []CriterioEvaluacion {
 
 func (e EjercicioMatematico) Saberes() []SaberBasico {
 	return slices.Clone(e.saberes)
+}
+
+func (e EjercicioMatematico) CriterioPendiente() bool {
+	return len(e.criterios) == 0
+}
+
+func (e EjercicioMatematico) Aviso() string {
+	if !e.CriterioPendiente() {
+		return ""
+	}
+	return "no se ha podido encontrar un criterio de evaluación automáticamente; pendiente de revisión por la profesora"
 }

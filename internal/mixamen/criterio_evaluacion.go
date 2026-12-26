@@ -9,7 +9,6 @@ import (
 type CriterioEvaluacion struct {
 	codigo      string
 	descripcion string
-	conceptos   []string
 }
 
 func NewCriterioEvaluacion(codigo, descripcion string) (CriterioEvaluacion, error) {
@@ -26,7 +25,6 @@ func NewCriterioEvaluacion(codigo, descripcion string) (CriterioEvaluacion, erro
 	return CriterioEvaluacion{
 		codigo:      codigo,
 		descripcion: descripcion,
-		conceptos:   aislarTerminos(descripcion),
 	}, nil
 }
 
@@ -36,8 +34,4 @@ func (c CriterioEvaluacion) Codigo() string {
 
 func (c CriterioEvaluacion) Descripcion() string {
 	return c.descripcion
-}
-
-func (c CriterioEvaluacion) afinidad(conceptos []string) int {
-	return contarCoincidencias(c.conceptos, conceptos)
 }

@@ -27,17 +27,16 @@ func crearSaber(t *testing.T, codigo, descripcion string) SaberBasico {
 func catalogoDePrueba(t *testing.T) *Catalogo {
 	t.Helper()
 	criterios := []CriterioEvaluacion{
-		crearCriterio(t, "1.2", "Resolver ecuaciones y sistemas lineales"),
-		crearCriterio(t, "2.1", "Aplicar ecuaciones en problemas"),
-		crearCriterio(t, "10.1", "Representar una ecuación"),
-		crearCriterio(t, "12.1", "Calcular la hipotenusa de un triángulo"),
+		crearCriterio(t, "1.2", "Aplicar herramientas y estrategias apropiadas que contribuyan a la resolución de problemas."),
+		crearCriterio(t, "1.3", "Obtener soluciones matemáticas de un problema, activando los conocimientos y utilizando las herramientas tecnológicas necesarias."),
+		crearCriterio(t, "3.3", "Emplear herramientas tecnológicas adecuadas en la investigación y comprobación de conjeturas o problemas."),
 	}
 	saberes := []SaberBasico{
-		crearSaber(t, "D.4.3", "Ecuaciones lineales"),
-		crearSaber(t, "A.3.1", "Ecuaciones lineales"),
-		crearSaber(t, "A.10.1", "Ecuaciones lineales"),
-		crearSaber(t, "A.11.1", "Ecuaciones lineales"),
-		crearSaber(t, "C.1.2", "Triángulos e hipotenusa"),
+		crearSaber(t, "A.4.1", "Factores, múltiplos y divisores. Factorización en números primos para resolver problemas: estrategias y herramientas."),
+		crearSaber(t, "B.2.1", "Longitudes, áreas y volúmenes en figuras planas y tridimensionales: deducción, interpretación y aplicación."),
+		crearSaber(t, "C.1.2", "Relaciones geométricas como la congruencia, la semejanza y la relación pitagórica en figuras planas y tridimensionales: identificación y aplicación."),
+		crearSaber(t, "D.4.3", "Estrategias de búsqueda de soluciones en ecuaciones y sistemas lineales y ecuaciones cuadráticas en situaciones de la vida cotidiana."),
+		crearSaber(t, "E.1.4", "Medidas de localización: interpretación y cálculo con apoyo tecnológico en situaciones reales."),
 	}
 
 	cat, err := NewCatalogo(criterios, saberes, diccionarioDePrueba(t))
@@ -230,17 +229,6 @@ func TestIdentificarConceptos(t *testing.T) {
 }
 
 func TestNewCatalogo(t *testing.T) {
-	t.Run("permite consultar criterios y saberes ignorando espacios", func(t *testing.T) {
-		cat := catalogoDePrueba(t)
-
-		if _, err := cat.Criterio(" 2.1 "); err != nil {
-			t.Fatalf("error inesperado al consultar criterio existente: %v", err)
-		}
-		if _, err := cat.Saber(" D.4.3 "); err != nil {
-			t.Fatalf("error inesperado al consultar saber existente: %v", err)
-		}
-	})
-
 	t.Run("rechaza entradas inválidas o duplicadas", func(t *testing.T) {
 		crit := crearCriterio(t, "1.1", "Ecuaciones lineales")
 		saber := crearSaber(t, "A.1.1", "Ecuaciones lineales")
@@ -306,84 +294,52 @@ func TestNewCatalogo(t *testing.T) {
 	})
 }
 
-func TestObjetosCurriculares(t *testing.T) {
-	crit := crearCriterio(t, "1.1", "Interpretar problemas organizando datos y fracciones")
-
-	obtenida := crit.afinidad([]string{"dato", "fraccion", "problema"})
-	if obtenida != 3 {
-		t.Fatalf("afinidad = %d, esperada 3", obtenida)
-	}
-	if ajena := crit.afinidad([]string{"hipotenusa"}); ajena != 0 {
-		t.Fatalf("afinidad para concepto ajeno = %d, esperada 0", ajena)
-	}
-
-}
-
 func TestCatalogarEjercicio(t *testing.T) {
-	t.Run("ordena por afinidad, desempata numéricamente y limita a tres vínculos", func(t *testing.T) {
+	t.Run("vincula los saberes del diccionario sin límite de tres ni criterios comodín", func(t *testing.T) {
 		cat := catalogoDePrueba(t)
 
-		ej, err := cat.CatalogarEjercicio("Resuelve la ecuación 2x + 3 = 7")
+		ej, err := cat.CatalogarEjercicio("Calcula el máximo común divisor, el área, la hipotenusa y la media de una ecuación")
 		if err != nil {
 			t.Fatalf("error inesperado: %v", err)
 		}
 
-		esperadosConceptos := []string{"ecuación"}
+		esperadosConceptos := []string{"ecuación", "hipotenusa", "media", "máximo común divisor", "área"}
 		if !slices.Equal(ej.Conceptos(), esperadosConceptos) {
 			t.Fatalf("conceptos = %v, esperados %v", ej.Conceptos(), esperadosConceptos)
-		}
-
-		var codigosCrit []string
-		for _, c := range ej.Criterios() {
-			codigosCrit = append(codigosCrit, c.Codigo())
-		}
-		esperadosCrit := []string{"1.2", "2.1", "10.1"}
-		if !slices.Equal(codigosCrit, esperadosCrit) {
-			t.Fatalf("criterios = %v, esperados %v", codigosCrit, esperadosCrit)
 		}
 
 		var codigosSaberes []string
 		for _, s := range ej.Saberes() {
 			codigosSaberes = append(codigosSaberes, s.Codigo())
 		}
-		esperadosSaberes := []string{"A.3.1", "A.10.1", "A.11.1"}
+		esperadosSaberes := []string{"A.4.1", "B.2.1", "C.1.2", "D.4.3", "E.1.4"}
 		if !slices.Equal(codigosSaberes, esperadosSaberes) {
 			t.Fatalf("saberes = %v, esperados %v", codigosSaberes, esperadosSaberes)
 		}
+
+		if len(ej.Criterios()) != 0 {
+			t.Fatalf("no deberían asignarse criterios comodín, obtenidos: %v", ej.Criterios())
+		}
+		if !ej.CriterioPendiente() || ej.Aviso() == "" {
+			t.Fatalf("se esperaba aviso de criterio pendiente; pendiente=%v aviso=%q", ej.CriterioPendiente(), ej.Aviso())
+		}
 	})
 
-	t.Run("rechaza entradas inválidas o sin coincidencias", func(t *testing.T) {
-		catSoloCrit, err := NewCatalogo([]CriterioEvaluacion{crearCriterio(t, "1.1", "Derivada de una función")}, nil, DiccionarioConceptos{})
-		if err != nil {
-			t.Fatalf("error inesperado: %v", err)
-		}
-		dicSoloEcuacion, err := NewDiccionarioConceptos(nil, nil, []EntradaConcepto{
-			{Nombre: "ecuación", Saberes: []string{"D.4.3"}},
-		})
-		if err != nil {
-			t.Fatalf("error inesperado: %v", err)
-		}
-		catSoloSaber, err := NewCatalogo(nil, []SaberBasico{crearSaber(t, "D.4.3", "Ecuaciones lineales")}, dicSoloEcuacion)
-		if err != nil {
-			t.Fatalf("error inesperado: %v", err)
-		}
-
+	t.Run("rechaza entradas inválidas o sin conceptos reconocibles", func(t *testing.T) {
 		casos := []struct {
 			nombre      string
-			cat         *Catalogo
 			enunciado   string
 			errEsperado string
 		}{
-			{"enunciado vacío", catalogoDePrueba(t), "   ", "vacío"},
-			{"sin conceptos aislables", catalogoDePrueba(t), "el de la año", "conceptos"},
-			{"sin vínculos curriculares", catalogoDePrueba(t), "Juan compra una camiseta de 20 euros", "conceptos"},
-			{"sin criterios coincidentes", catSoloSaber, "Resuelve la ecuación", "criterios"},
-			{"sin saberes coincidentes", catSoloCrit, "Calcula la derivada", "conceptos"},
+			{"enunciado vacío", "   ", "vacío"},
+			{"sin conceptos aislables", "el de la año", "conceptos"},
+			{"sin vínculos curriculares", "Juan compra una camiseta de 20 euros", "conceptos"},
 		}
 
 		for _, tc := range casos {
 			t.Run(tc.nombre, func(t *testing.T) {
-				_, err := tc.cat.CatalogarEjercicio(tc.enunciado)
+				cat := catalogoDePrueba(t)
+				_, err := cat.CatalogarEjercicio(tc.enunciado)
 				if err == nil || !strings.Contains(err.Error(), tc.errEsperado) {
 					t.Fatalf("error = %v, se esperaba que contuviera %q", err, tc.errEsperado)
 				}
@@ -394,10 +350,10 @@ func TestCatalogarEjercicio(t *testing.T) {
 	t.Run("rechaza ejercicios duplicados ignorando mayúsculas y espacios extra", func(t *testing.T) {
 		cat := catalogoDePrueba(t)
 
-		if _, err := cat.CatalogarEjercicio("Calcula la hipotenusa del triángulo"); err != nil {
+		if _, err := cat.CatalogarEjercicio("Calcula la hipotenusa"); err != nil {
 			t.Fatalf("error inesperado: %v", err)
 		}
-		if _, err := cat.CatalogarEjercicio("  CALCULA   la hipotenusa   del triángulo "); err == nil {
+		if _, err := cat.CatalogarEjercicio("  CALCULA   la hipotenusa "); err == nil {
 			t.Fatal("se esperaba error al catalogar un ejercicio duplicado")
 		}
 	})
@@ -409,9 +365,11 @@ func diccionarioDePrueba(t *testing.T) DiccionarioConceptos {
 		nil,
 		map[string][]string{"tecnologia": {"calculadora"}},
 		[]EntradaConcepto{
-			{Nombre: "ecuación", Saberes: []string{"D.4.3"}},
+			{Nombre: "máximo común divisor", Saberes: []string{"A.4.1"}},
+			{Nombre: "área", Saberes: []string{"B.2.1"}},
 			{Nombre: "hipotenusa", Saberes: []string{"C.1.2"}},
-			{Nombre: "triángulo", Saberes: []string{"C.1.2"}},
+			{Nombre: "ecuación", Saberes: []string{"D.4.3"}},
+			{Nombre: "media", Saberes: []string{"E.1.4"}},
 		},
 	)
 	if err != nil {
