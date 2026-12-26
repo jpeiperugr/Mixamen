@@ -14,13 +14,15 @@ const maxVinculosPorTipo = 3
 type Catalogo struct {
 	criterios              map[string]CriterioEvaluacion
 	saberes                map[string]SaberBasico
+	diccionario            DiccionarioConceptos
 	ejerciciosPorEnunciado map[string]EjercicioMatematico
 }
 
-func NewCatalogo(listaCriterios []CriterioEvaluacion, listaSaberes []SaberBasico) (*Catalogo, error) {
+func NewCatalogo(listaCriterios []CriterioEvaluacion, listaSaberes []SaberBasico, diccionario DiccionarioConceptos) (*Catalogo, error) {
 	cat := &Catalogo{
 		criterios:              make(map[string]CriterioEvaluacion, len(listaCriterios)),
 		saberes:                make(map[string]SaberBasico, len(listaSaberes)),
+		diccionario:            diccionario,
 		ejerciciosPorEnunciado: make(map[string]EjercicioMatematico),
 	}
 
@@ -42,6 +44,10 @@ func NewCatalogo(listaCriterios []CriterioEvaluacion, listaSaberes []SaberBasico
 			return nil, fmt.Errorf("saber básico duplicado %q en el catálogo", s.Codigo())
 		}
 		cat.saberes[s.Codigo()] = s
+	}
+
+	if err := diccionario.validarSaberes(cat.saberes); err != nil {
+		return nil, err
 	}
 
 	return cat, nil
@@ -76,13 +82,20 @@ func (c *Catalogo) CatalogarEjercicio(enunciado string) (EjercicioMatematico, er
 		return EjercicioMatematico{}, errors.New("el ejercicio ya está catalogado")
 	}
 
-	conceptos := aislarTerminos(enunciado)
+	conceptos, _ := c.identificarConceptos(enunciado)
 	if len(conceptos) == 0 {
 		return EjercicioMatematico{}, errors.New("no se pudieron aislar conceptos matemáticos en el enunciado")
 	}
 
-	criterios := seleccionarMasAfines(c.criterios, conceptos)
-	saberes := seleccionarMasAfines(c.saberes, conceptos)
+	var claves []string
+	for _, con := range conceptos {
+		claves = append(claves, aislarTerminos(con)...)
+	}
+	slices.Sort(claves)
+	claves = slices.Compact(claves)
+
+	criterios := seleccionarMasAfines(c.criterios, claves)
+	saberes := seleccionarMasAfines(c.saberes, claves)
 
 	if len(criterios) == 0 && len(saberes) > 0 {
 		criterios = seleccionarMasAfines(c.criterios, conceptosDe(saberes))
@@ -163,4 +176,56 @@ func compararCodigos(a, b string) int {
 
 func claveEnunciado(enunciado string) string {
 	return strings.ToLower(strings.Join(strings.Fields(enunciado), " "))
+}
+
+func (c *Catalogo) identificarConceptos(enunciado string) ([]string, []string) {
+	tokens := normalizarTokens(enunciado)
+	if len(tokens) == 0 {
+		return nil, nil
+	}
+
+	ocupado := make([]bool, len(tokens))
+	c.diccionario.marcarIgnorados(tokens, ocupado)
+	activos := c.diccionario.contextosActivos(tokens, ocupado)
+	saberesVistos := make(map[string]struct{})
+	var conceptos, saberes []string
+
+	for _, entrada := range c.diccionario.entradas {
+		n := len(entrada.tokens)
+		encontrado := false
+		for i := 0; i <= len(tokens)-n; i++ {
+			if slices.Contains(ocupado[i:i+n], true) || !slices.Equal(tokens[i:i+n], entrada.tokens) {
+				continue
+			}
+			for j := i; j < i+n; j++ {
+				ocupado[j] = true
+			}
+			encontrado = true
+		}
+		if !encontrado {
+			continue
+		}
+
+		codigos := slices.Clone(entrada.saberes)
+		for ctx, lista := range entrada.contextos {
+			if activos[ctx] {
+				codigos = append(codigos, lista...)
+			}
+		}
+		if len(codigos) == 0 {
+			continue
+		}
+
+		conceptos = append(conceptos, entrada.nombre)
+		for _, cod := range codigos {
+			if _, ya := saberesVistos[cod]; !ya {
+				saberesVistos[cod] = struct{}{}
+				saberes = append(saberes, cod)
+			}
+		}
+	}
+
+	slices.Sort(conceptos)
+	slices.SortFunc(saberes, compararCodigos)
+	return conceptos, saberes
 }

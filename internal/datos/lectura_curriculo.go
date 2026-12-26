@@ -21,11 +21,15 @@ var (
 )
 
 func CargarCatalogoHTML(rutaHTML string) (*mixamen.Catalogo, error) {
+	diccionario, err := cargarDiccionarioDefecto()
+	if err != nil {
+		return nil, err
+	}
 	criterios, saberes, err := leerCurriculoHTML(rutaHTML)
 	if err != nil {
 		return nil, err
 	}
-	return mixamen.NewCatalogo(criterios, saberes)
+	return mixamen.NewCatalogo(criterios, saberes, diccionario)
 }
 
 func leerCurriculoHTML(rutaHTML string) ([]mixamen.CriterioEvaluacion, []mixamen.SaberBasico, error) {

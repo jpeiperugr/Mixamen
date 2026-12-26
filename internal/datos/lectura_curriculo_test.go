@@ -1,6 +1,7 @@
 package datos
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -158,13 +159,49 @@ func TestCatalogarEjercicioConCurriculoReal(t *testing.T) {
 	t.Logf("criterios: %v", criterios)
 	t.Logf("saberes: %v", saberes)
 
-	if !slices.Equal(ej.Conceptos(), []string{"ecuacion"}) {
-		t.Fatalf("conceptos = %v, esperado [ecuacion]", ej.Conceptos())
+	if !slices.Equal(ej.Conceptos(), []string{"ecuación"}) {
+		t.Fatalf("conceptos = %v, esperado [ecuación]", ej.Conceptos())
 	}
 	if len(criterios) == 0 || len(saberes) == 0 {
 		t.Fatalf("HU001 requiere criterios y saberes; criterios=%v saberes=%v", criterios, saberes)
 	}
 	if !slices.Contains(saberes, "D.4.3") || !slices.Contains(saberes, "D.4.4") {
 		t.Fatalf("se esperaban los saberes D.4.3 y D.4.4, obtenidos: %v", saberes)
+	}
+}
+
+func TestDiccionarioCubreSaberesMatematicos(t *testing.T) {
+	if _, err := cargarDiccionarioDefecto(); err != nil {
+		t.Fatalf("error cargando diccionario por defecto: %v", err)
+	}
+
+	var parsed diccionarioJSON
+	if err := json.Unmarshal(diccionarioPorDefecto, &parsed); err != nil {
+		t.Fatalf("JSON inválido: %v", err)
+	}
+
+	cubiertos := make(map[string]bool)
+	for _, c := range parsed.Conceptos {
+		for _, cod := range c.Saberes {
+			cubiertos[cod] = true
+		}
+		for _, lista := range c.Contextos {
+			for _, cod := range lista {
+				cubiertos[cod] = true
+			}
+		}
+	}
+
+	_, saberes, err := leerCurriculoHTML(filepath.Join("testdata", "curriculo_1_3_eso.html"))
+	if err != nil {
+		t.Fatalf("error leyendo currículo: %v", err)
+	}
+	for _, s := range saberes {
+		if strings.HasPrefix(s.Codigo(), "F.") {
+			continue
+		}
+		if !cubiertos[s.Codigo()] {
+			t.Errorf("el saber matemático %s no está cubierto en diccionario_conceptos.json", s.Codigo())
+		}
 	}
 }
