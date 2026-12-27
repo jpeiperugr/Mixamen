@@ -31,7 +31,7 @@ Se ha dividido el trabajo en [Milestones](doc/milestones.md):
 1. Estructura base del problema.
 2. Extractor y procesador de ejercicios.
 
-Actualmente, el proyecto se encuentra en la ejecución del milestone 0. 
+Actualmente, el proyecto se encuentra en la ejecución del milestone 1. 
 
 Las necesidades de los usuarios se encuentran en las [HUs](doc/historias_usuario.md), las cuales están como issues con la label **user-stories**. El contexto del usuario se encuentra en las [user journey](doc/user_journey.md) y de las [personas reales](doc/personas.md).
 
@@ -59,5 +59,5 @@ Las necesidades de los usuarios se encuentran en las [HUs](doc/historias_usuario
 La imagen de pruebas está publicada en Docker Hub como `jpeiper/mixamen` y ejecuta `make test` con un usuario de sistema no privilegiado y sin escribir en el directorio montado.
 
 ```bash
-docker run --rm -u 1001 -t -v "$(pwd):/app/test:ro" jpeiper/mixamen
+docker run --rm -t -v "$(pwd):/app/test:ro" jpeiper/mixamen
 ```
