@@ -156,6 +156,4 @@ Las cuatro imagenes finalistas se construyeron con --no-cache y se subieron a Do
 
 ## Decisión final: golang:alpine
 
-Elijo golang:alpine como imagen base definitiva porque es la mejor en los dos criterios: 383 MB y 18 paquetes.
-
-- Por qué Alpine/musl es válido en este proyecto: los problemas habituales de Alpine/musl afectan sobre todo a binarios dependientes de glibc, uso de CGO o ejecuciones con -race. Mixamen usa únicamente la biblioteca estándar de Go y make test ejecuta go test -v ./... por lo que no se ve afectado. Si en el futuro hiciera falta CGO, -race o aparecieran fallos específicos de musl, la alternativa ya validada sería debian:stable-slim.
+Elijo golang:alpine como imagen base definitiva porque es la mejor en todos los criterios.
