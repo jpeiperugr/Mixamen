@@ -4,9 +4,9 @@ Todas las comparativas se realizaron en módulos de Go independientes y temporal
 
 ## Criterios de búsqueda
 
-- Compatibles con la versión de Go del proyecto (go 1.27).
 - Fuentes revisadas (pkg.go.dev, Awesome Go, etc.).
-- Que permitan escribir tests auto-validables.
+
+Todas las opciones probadas cumplen como requisito previo la versión mínima de Go que marca go.mod (go 1.27.2).
 
 ## Test runner
 
