@@ -129,8 +129,6 @@ func (c *Catalogo) identificarConceptos(enunciado string) ([]string, []string) {
 	}
 
 	ocupado := make([]bool, len(tokens))
-	c.diccionario.marcarIgnorados(tokens, ocupado)
-	activos := c.diccionario.contextosActivos(tokens, ocupado)
 	saberesVistos := make(map[string]struct{})
 	var conceptos, saberes []string
 
@@ -150,18 +148,8 @@ func (c *Catalogo) identificarConceptos(enunciado string) ([]string, []string) {
 			continue
 		}
 
-		codigos := slices.Clone(entrada.saberes)
-		for ctx, lista := range entrada.contextos {
-			if activos[ctx] {
-				codigos = append(codigos, lista...)
-			}
-		}
-		if len(codigos) == 0 {
-			continue
-		}
-
 		conceptos = append(conceptos, entrada.nombre)
-		for _, cod := range codigos {
+		for _, cod := range entrada.saberes {
 			if _, ya := saberesVistos[cod]; !ya {
 				saberesVistos[cod] = struct{}{}
 				saberes = append(saberes, cod)

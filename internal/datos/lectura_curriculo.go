@@ -20,11 +20,7 @@ var (
 	reItem           = regexp.MustCompile(`<li[^>]*>([^<]+)</li>`)
 )
 
-func CargarCatalogoHTML(rutaHTML string) (*mixamen.Catalogo, error) {
-	diccionario, err := cargarDiccionarioDefecto()
-	if err != nil {
-		return nil, err
-	}
+func CargarCatalogoHTML(rutaHTML string, diccionario mixamen.DiccionarioConceptos) (*mixamen.Catalogo, error) {
 	criterios, saberes, err := leerCurriculoHTML(rutaHTML)
 	if err != nil {
 		return nil, err
