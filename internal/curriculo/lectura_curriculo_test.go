@@ -1,4 +1,4 @@
-package datos
+package curriculo
 
 import (
 	"os"
