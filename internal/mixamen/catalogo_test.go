@@ -320,8 +320,8 @@ func TestCatalogarEjercicio(t *testing.T) {
 		if len(ej.Criterios()) != 0 {
 			t.Fatalf("no deberían asignarse criterios comodín, obtenidos: %v", ej.Criterios())
 		}
-		if !ej.CriterioPendiente() || ej.Aviso() == "" {
-			t.Fatalf("se esperaba aviso de criterio pendiente; pendiente=%v aviso=%q", ej.CriterioPendiente(), ej.Aviso())
+		if ej.Aviso() == "" {
+			t.Fatalf("se esperaba aviso de criterio pendiente; aviso=%q", ej.Aviso())
 		}
 	})
 

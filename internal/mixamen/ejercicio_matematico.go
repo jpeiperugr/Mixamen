@@ -48,12 +48,8 @@ func (e EjercicioMatematico) Saberes() []SaberBasico {
 	return slices.Clone(e.saberes)
 }
 
-func (e EjercicioMatematico) CriterioPendiente() bool {
-	return len(e.criterios) == 0
-}
-
 func (e EjercicioMatematico) Aviso() string {
-	if !e.CriterioPendiente() {
+	if len(e.criterios) > 0 {
 		return ""
 	}
 	return "no se ha podido encontrar un criterio de evaluación automáticamente; pendiente de revisión por la profesora"

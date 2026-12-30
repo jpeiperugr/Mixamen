@@ -244,8 +244,8 @@ func TestCatalogarCasosRealesCurriculo(t *testing.T) {
 				t.Fatalf("saberes = %v, esperados %v", saberes, tc.esperadosSaberes)
 			}
 
-			if len(ej.Criterios()) != 0 || !ej.CriterioPendiente() || ej.Aviso() == "" {
-				t.Fatalf("se esperaba criterio pendiente con aviso; criterios=%v pendiente=%v aviso=%q", ej.Criterios(), ej.CriterioPendiente(), ej.Aviso())
+			if len(ej.Criterios()) != 0 || ej.Aviso() == "" {
+				t.Fatalf("se esperaba criterio pendiente con aviso; criterios=%v aviso=%q", ej.Criterios(), ej.Aviso())
 			}
 		})
 	}
